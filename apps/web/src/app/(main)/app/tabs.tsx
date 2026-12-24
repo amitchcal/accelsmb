@@ -1,13 +1,13 @@
 "use client";
-import { Contact, House, MessagesSquare, Package, Settings, ShoppingBag, Star, Users } from "lucide-react";
+import { BadgePercent, CalendarDays, ChartColumn, Clock, Contact, House, IdCard, Image, Layers, LifeBuoy, ListOrdered, Megaphone, MessagesSquare, Package, QrCode, ReceiptText, Settings, ShoppingBag, Star, Store, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings };
+const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings, bookings: CalendarDays, members: IdCard, bills: ReceiptText, files: Image, batches: Layers, campaigns: Megaphone, coupons: BadgePercent, sequences: ListOrdered, links: QrCode, google: Store, reports: ChartColumn, day: Clock, support: LifeBuoy };
 export interface TabItem { href: string; icon: keyof typeof ICONS; label: string; wide?: boolean }
 export function Tabs({ tabs }: { tabs: TabItem[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:static md:flex-col md:gap-1 md:border-r md:border-t-0 md:p-4">
+    <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:static md:flex-col md:gap-1 md:border-r md:border-t-0 md:p-4">
       <span className="mb-4 hidden px-3 pt-4 text-xl font-bold text-brand md:block">AccelSMB</span>
       {tabs.map(({ href, icon, label, wide }) => {
         const Icon = ICONS[icon], on = path === href || (href !== "/app" && path.startsWith(`${href}/`));

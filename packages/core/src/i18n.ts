@@ -234,3 +234,6 @@ export function when(iso: string, locale: Locale, now = new Date()): string {
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d), at = new Date(iso), time = { hour: "numeric", minute: "2-digit" } as const;
   return new Intl.DateTimeFormat(TAGS[locale], { timeZone: "Asia/Kolkata", ...(day(at) === day(now) ? time : { day: "numeric", month: "short", ...time }) }).format(at);
 }
+/** A calendar day such as 2026-12-25, written the way the reader writes it. */
+export const dayText = (day: string, locale: Locale) => new Intl.DateTimeFormat(TAGS[locale], { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day}T00:00:00Z`));
+export const timeText = (iso: string, locale: Locale) => new Intl.DateTimeFormat(TAGS[locale], { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(new Date(iso));

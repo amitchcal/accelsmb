@@ -95,6 +95,7 @@ export const CUSTOMER_TOOL_TEXTS = {
   contactForm: ["Send us a message", "हमें संदेश भेजें", "আমাদের বার্তা পাঠান", "Humein message bhejein"],
   yourMessage: ["What do you need?", "आपको क्या चाहिए?", "আপনার কী দরকার?", "Aapko kya chahiye?"],
   contactSent: ["Thank you. Our team will contact you soon.", "धन्यवाद। हमारी टीम जल्द संपर्क करेगी।", "ধন্যবাদ। আমাদের টিম শীঘ্রই যোগাযোগ করবে।", "Dhanyavaad. Hamari team jaldi contact karegi."],
+  siteBy: ["Website by {n}", "वेबसाइट: {n}", "ওয়েবসাইট: {n}", "Website: {n}"],
   unsubscribe: ["Stop these emails", "ये ईमेल बंद करें", "এই ইমেল বন্ধ করুন", "Yeh emails band karein"],
   unsubscribed: ["You will not get any more emails from", "अब आपको इनसे ईमेल नहीं मिलेंगे:", "আপনি আর ইমেল পাবেন না:", "Ab aapko inse emails nahi milenge:"],
 } satisfies Record<string, [string, string, string, string]>;

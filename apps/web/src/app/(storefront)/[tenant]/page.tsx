@@ -1,9 +1,11 @@
-import { MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
+import { CalendarDays, MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { DAYS, clock, customerText, dayName, formatPaise, isOpen, type CustomerKey } from "@accelsmb/core";
-import { findSite, needSite, pageMeta, picture, structuredData } from "@/server/storefront";
+import { DAYS, clock, customerText, dayName, formatPaise, hasFeature, isOpen, type CustomerKey } from "@accelsmb/core";
+import { bookingChoices } from "@/server/bookings";
+import { findSite, needSite, pageMeta, picture, pictureKinds, structuredData } from "@/server/storefront";
 import { Dock } from "./dock";
 import { SiteFooter } from "./footer";
+import { ContactForm } from "./simple-forms";
 
 type Props = { params: Promise<{ tenant: string }> };
 export async function generateMetadata({ params }: Props) { const f = await findSite(params); return f ? pageMeta(f) : { title: "Not found", robots: { index: false } }; }
@@ -18,6 +20,8 @@ export default async function SiteHome({ params }: Props) {
   const wa = p.whatsapp && `https://wa.me/${p.whatsapp.slice(1)}`, open = isOpen(p.hours);
   const hero = s.media.find((m) => m.kind === "hero"), photos = s.media.filter((m) => m.kind === "gallery");
   const groups = [...Map.groupBy(s.items, (i) => i.category)];
+  const canBook = (await bookingChoices(s.id)).length > 0, estimates = (["catering", "gifting", "bridal", "tests"] as const).some((f) => hasFeature(s.vertical, f));
+  const ways = ([["send", "sendPicture", pictureKinds(s).length > 0], ["estimate", "askEstimate", estimates], ["club", "club", true]] as const).filter(([, , on]) => on);
   const heading = "sign-type mb-5 text-4xl sm:text-5xl";
   const jump = [["offer", groups.length > 0], ["about", !!p.about], ["questions", s.faqs.length > 0], ["visit", true]] as const;
   return (
@@ -37,7 +41,8 @@ export default async function SiteHome({ params }: Props) {
               </div>
               <div className="flex flex-wrap gap-3">
                 {s.modules.ordering && <Link href={`${base}/order`} className="shop-btn bg-white text-ink"><ShoppingBag size={22} aria-hidden />{t("orderOnline")}</Link>}
-                {wa && <a href={wa} className={`shop-btn ${s.modules.ordering ? "border-2 border-current" : "bg-white text-ink"}`}><MessageCircle size={22} aria-hidden />{t("whatsapp")}</a>}
+                {canBook && <Link href={`${base}/book`} className={`shop-btn ${s.modules.ordering ? "border-2 border-current" : "bg-white text-ink"}`}><CalendarDays size={22} aria-hidden />{t("book")}</Link>}
+                {wa && <a href={wa} className={`shop-btn ${s.modules.ordering || canBook ? "border-2 border-current" : "bg-white text-ink"}`}><MessageCircle size={22} aria-hidden />{t("whatsapp")}</a>}
                 {map && <a href={map} className="shop-btn border-2 border-current"><MapPin size={22} aria-hidden />{t("directions")}</a>}
               </div>
             </div>
@@ -46,13 +51,14 @@ export default async function SiteHome({ params }: Props) {
           {hero && <img src={picture(hero.id)} alt={hero.alt} width={hero.width} height={hero.height} fetchPriority="high" className="aspect-[4/3] size-full object-cover lg:aspect-auto lg:max-h-[44rem]" />}
         </div>
       </header>
-      <nav aria-label={s.name} className="mx-auto flex max-w-6xl flex-wrap gap-x-6 px-5 pt-3 sm:px-8">{jump.filter(([, show]) => show).map(([id]) => <a key={id} href={`#${id}`} className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">{t(id)}</a>)}</nav>
+      <nav aria-label={s.name} className="mx-auto flex max-w-6xl flex-wrap gap-x-6 px-5 pt-3 sm:px-8">{jump.filter(([, show]) => show).map(([id]) => <a key={id} href={`#${id}`} className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">{t(id)}</a>)}{ways.map(([to, label]) => <Link key={to} href={`${base}/${to}`} className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">{t(label)}</Link>)}</nav>
       <main className="mx-auto grid max-w-6xl gap-16 px-5 py-10 sm:px-8 sm:py-14">
         {groups.length > 0 && <section id="offer" className="scroll-mt-6"><h2 className={heading}>{t("offer")}</h2>
           <div className="gap-x-14 md:columns-2">{groups.map(([category, items]) => (
             <div key={category} className="mb-9 break-inside-avoid"><h3 className="mb-2 text-2xl font-bold">{category}</h3>
               <ul className="grid gap-3">{items.map((i) => (
                 <li key={i.id}><div className="flex items-end gap-2 text-lg"><span className={i.inStock ? "" : "text-muted"}>{i.name}</span><span className="leader" aria-hidden /><span className="font-semibold tabular-nums">{i.pricePaise ? formatPaise(i.pricePaise) : t("askPrice")}</span></div>
+                  {!!i.attributes.options?.length && <p className="tabular-nums">{i.attributes.options.map((o) => `${o.label} ${formatPaise(o.pricePaise)}`).join(", ")}</p>}
                   {i.description && <p className="max-w-prose text-muted">{i.description}</p>}{!i.inStock && <p className="font-semibold text-bad">{t("unavailable")}</p>}</li>))}</ul></div>))}</div></section>}
         {(p.about || photos.length > 0) && <div className="grid gap-10">
           {p.about && <section id="about" className="scroll-mt-6"><h2 className={heading}>{t("about")}</h2><p className="max-w-prose whitespace-pre-line text-xl leading-relaxed">{p.about}</p></section>}
@@ -71,6 +77,7 @@ export default async function SiteHome({ params }: Props) {
             {DAYS.some((d) => p.hours[d] !== undefined) && <div><h3 className="mb-2 text-2xl font-bold">{t("hours")}</h3>
               <dl className="grid max-w-md gap-1 text-lg">{DAYS.map((d) => { const h = p.hours[d]; return h === undefined ? null : <div key={d} className="flex items-end gap-2"><dt>{dayName(s.locale, d)}</dt><span className="leader" aria-hidden /><dd className="tabular-nums">{h ? `${clock(h.open)} – ${clock(h.close)}` : t("closed")}</dd></div>; })}</dl></div>}
           </div></section>
+        <section id="message" className="max-w-2xl scroll-mt-6"><h2 className={heading}>{t("contactForm")}</h2><ContactForm siteId={s.id} locale={s.locale} /></section>
       </main>
       <SiteFooter site={s} base={base} />
       <Dock order={s.modules.ordering ? `${base}/order` : ""} siteId={s.id} name={s.name} locale={s.locale} chat={s.modules.chatbot} phone={p.phone} whatsapp={wa} privacy={`${base}/privacy`} />

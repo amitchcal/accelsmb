@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { can, translate, type Locale } from "@accelsmb/core";
+import { can, toolsFor, translate, type Locale } from "@accelsmb/core";
 import { requirePage } from "@/server/page";
 import { me } from "@/server/services";
 import { OrderAlarm } from "@/components/order-alarm";
@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     // A phone has room for five; Settings links to the others there.
     { href: "/app/feedback", icon: "feedback", label: translate(locale, "feedback"), wide: true },
     ...(can(who, "staff.view") ? [{ href: "/app/team", icon: "team" as const, label: translate(locale, "team"), wide: true }] : []),
+    ...toolsFor(mine).map((x) => ({ href: `/app/${x.id}`, icon: x.id, label: translate(locale, x.label), wide: true })),
     { href: "/app/settings", icon: "settings", label: translate(locale, "settings") },
   ];
   return (

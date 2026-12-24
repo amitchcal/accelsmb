@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { brandSchema, profileSchema, type Brand, type BusinessProfile, type ChatMessage, type Faq, type Locale, type MediaItem, type ModuleFlags, type Vertical, type VisitorChat, type faqsSchema, type mediaSchema, type rateSchema, type chatContactSchema } from "@accelsmb/core";
+import { brandSchema, profileSchema, type Brand, type BusinessProfile, type ChatMessage, type Faq, type ItemAttributes, type Locale, type MediaItem, type ModuleFlags, type Vertical, type VisitorChat, type faqsSchema, type mediaSchema, type rateSchema, type chatContactSchema } from "@accelsmb/core";
 import type { Principal } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
@@ -10,7 +10,7 @@ import { HttpError, notFound } from "./errors";
 import { businessFacts } from "./knowledge";
 import { IN_STOCK, bot } from "./usage";
 
-export interface SiteItem { id: string; name: string; category: string; description: string; pricePaise: number; inStock: boolean }
+export interface SiteItem { id: string; name: string; category: string; description: string; pricePaise: number; inStock: boolean; attributes: ItemAttributes }
 export interface Site { id: string; slug: string; name: string; domain: string | null; vertical: Vertical; locale: Locale; modules: ModuleFlags; profile: BusinessProfile; brand: Brand; items: SiteItem[]; faqs: Faq[]; media: MediaItem[]; updatedAt: string }
 
 /** The proxy turns a visit to a client's own domain into "d~that.domain"; otherwise the key is the client's short name. */
@@ -28,7 +28,7 @@ export async function getSite(key: string): Promise<Site | null> {
     return {
       ...rest, profile: profileSchema.parse(s!.profile), brand: brandSchema.parse(s!.brand), updatedAt: new Date(updated).toISOString(),
       items: (await tx.query<Omit<SiteItem, "pricePaise"> & { price: string }>(
-        `select c.id, c.name, c.category, c.description, c.price_paise as price, ${IN_STOCK} as "inStock"
+        `select c.id, c.name, c.category, c.description, c.price_paise as price, c.attributes, ${IN_STOCK} as "inStock"
          from catalog_items c where c.tenant_id = $1 and c.is_active order by c.category, c.name, c.id`, [t.id])).map(({ price, ...i }) => ({ ...i, pricePaise: Number(price) })),
       faqs: await listFaqs(tx, t.id), media: await listMedia(tx, t.id),
     };

@@ -41,12 +41,13 @@ export function CatalogEditor({ tenantId, items, canEdit, outletId = null, local
 
 function ItemForm({ tenantId, item, close, locale }: { tenantId: string; item: CatalogItem | null; close: () => void; locale: Locale }) {
   const { busy, note, run } = useAction(locale);
+  const [sizes, setSizes] = useState((item?.attributes.options ?? []).map((o, key) => ({ ...o, key })));
   const t = (k: Parameters<typeof translate>[1]) => translate(locale, k);
   return (
     <form className="panel grid gap-4 border-brand p-5 sm:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
-      const v = { name: f.get("name"), category: f.get("category"), description: f.get("description"), pricePaise: rupeesToPaise(Number(f.get("price"))), isActive: f.get("active") === "on" };
+      const v = { name: f.get("name"), category: f.get("category"), description: f.get("description"), pricePaise: rupeesToPaise(Number(f.get("price"))), isActive: f.get("active") === "on", attributes: { ...item?.attributes, options: sizes.map((s) => ({ label: String(f.get(`size${s.key}`)).trim(), pricePaise: rupeesToPaise(Number(f.get(`cost${s.key}`))) })), cycleDays: Number(f.get("cycle")) || undefined, needsRx: f.get("rx") === "on" } };
       if (await run(() => (item ? api.updateItem(tenantId, item.id, v) : api.createItem(tenantId, v)))) close();
     }}>
       <Field label={t("itemName")}>{(p) => <input {...p} name="name" defaultValue={item?.name} required autoFocus />}</Field>
@@ -54,6 +55,10 @@ function ItemForm({ tenantId, item, close, locale }: { tenantId: string; item: C
       <Field label={t("price")}>{(p) => <input {...p} name="price" type="number" min={0} step="0.01" defaultValue={item ? item.pricePaise / 100 : ""} required />}</Field>
       <label className="flex min-h-11 items-center gap-3 self-end"><input type="checkbox" name="active" defaultChecked={item?.isActive ?? true} className="size-5 accent-brand" />{t("showCustomers")}</label>
       <div className="sm:col-span-2"><Field label={t("description")}>{(p) => <textarea {...p} name="description" rows={2} defaultValue={item?.description} />}</Field></div>
+      <div className="grid gap-3 sm:col-span-2">{sizes.length > 0 && <p className="font-semibold">{t("sizes")}</p>}{sizes.map((s) => <div key={s.key} className="grid grid-cols-[1fr_7rem_auto] items-end gap-3"><Field label={t("sizeLabel")}>{(p) => <input {...p} name={`size${s.key}`} defaultValue={s.label} required maxLength={40} />}</Field><Field label={t("price")}>{(p) => <input {...p} name={`cost${s.key}`} type="number" min={0} step="0.01" defaultValue={s.pricePaise ? s.pricePaise / 100 : ""} required />}</Field><button type="button" className="btn px-2 text-bad" onClick={() => setSizes(sizes.filter((x) => x.key !== s.key))}>{t("remove")}</button></div>)}
+        {sizes.length < 8 && <button type="button" className="btn-quiet justify-self-start" onClick={() => setSizes([...sizes, { label: "", pricePaise: 0, key: Math.max(0, ...sizes.map((s) => s.key)) + 1 }])}>{t("addSize")}</button>}</div>
+      <Field label={`${t("cycleDays")} (${t("optional")})`}>{(p) => <input {...p} name="cycle" type="number" min={1} max={400} defaultValue={item?.attributes.cycleDays ?? ""} />}</Field>
+      <label className="flex min-h-11 items-center gap-3 self-end"><input type="checkbox" name="rx" defaultChecked={item?.attributes.needsRx ?? false} className="size-5 accent-brand" />{t("needsRx")}</label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><button className="btn-main" disabled={busy}>{t(item ? "save" : "addItem")}</button><button type="button" className="btn-quiet" onClick={close}>{t("cancel")}</button><Note note={note} /></div>
     </form>
   );

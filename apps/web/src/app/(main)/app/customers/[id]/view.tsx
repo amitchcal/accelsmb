@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { LEAD_STAGES, formatPaise, translate, when, type LeadDetail, type LeadStage, type Locale, type MessageKey } from "@accelsmb/core";
 import { Field, Note, api, useAction } from "@/components/client";
 import { ChatRows } from "../../inbox/list";
 
-export function CustomerView({ tenantId, lead: l, locale }: { tenantId: string; lead: LeadDetail; locale: Locale }) {
+export function CustomerView({ tenantId, lead: l, locale, canAskReview, children }: { tenantId: string; lead: LeadDetail; locale: Locale; canAskReview: boolean; children: ReactNode }) {
   const t = (k: MessageKey) => translate(locale, k);
   const { busy, note, run } = useAction(locale), review = useAction(locale);
   return (
@@ -25,7 +26,8 @@ export function CustomerView({ tenantId, lead: l, locale }: { tenantId: string; 
       {l.followups.length > 0 && <section><h2 className="mb-2 text-xl font-bold">{t("followups")}</h2><ul className="panel divide-y divide-line">{l.followups.map((f) => <li key={f.step} className="flex justify-between gap-3 p-4"><span>{when(f.dueAt, locale)}</span><strong>{t(f.status === "scheduled" ? "followupScheduled" : f.status === "sent" ? "followupSent" : "followupCancelled")}</strong></li>)}</ul></section>}
       <section className="grid gap-2"><h2 className="text-xl font-bold">{t("reviews")}</h2>
         {l.reviews.length > 0 && <ul className="panel divide-y divide-line">{l.reviews.map((r) => <li key={r.id} className="p-4"><p className="flex justify-between gap-3"><strong>{r.rating ? `${r.rating} / 5` : t("reviewAsked")}</strong><span className="text-muted">{when(r.createdAt, locale)}</span></p>{r.comment && <p>{r.comment}</p>}</li>)}</ul>}
-        <div className="flex flex-wrap items-center gap-3"><button type="button" className="btn-quiet" disabled={review.busy} onClick={() => void review.run(() => api.askReview(tenantId, l.id), t("reviewAsked"))}>{t("askReview")}</button><Note note={review.note} /></div></section>
+        {canAskReview && <div className="flex flex-wrap items-center gap-3"><button type="button" className="btn-quiet" disabled={review.busy} onClick={() => void review.run(() => api.askReview(tenantId, l.id), t("reviewAsked"))}>{t("askReview")}</button><Note note={review.note} /></div>}</section>
+      {children}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { Zone } from "./geofence.ts";
 import { ORDER_STATUSES } from "./order-machine.ts";
 import { TOGGLES } from "./rbac.ts";
 
-const RESERVED_SLUGS = new Set(["admin", "app", "api", "login", "dispatch", "www", "static", "offline"]);
+const RESERVED_SLUGS = new Set(["admin", "app", "api", "login", "dispatch", "www", "static", "offline", "unsubscribe"]);
 export const slugSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/, "Use 2 to 40 lowercase letters, numbers or hyphens")
   .refine((s) => !RESERVED_SLUGS.has(s), "This address is reserved");
 export const phoneSchema = z.string().transform((v, ctx) => {

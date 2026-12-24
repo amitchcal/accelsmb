@@ -2,7 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { DAYS, VERTICAL_PRESETS, formatPaise, textOn } from "@accelsmb/core";
+import { DAYS, VERTICAL_PRESETS, formatPaise, hasFeature, textOn } from "@accelsmb/core";
 import { hoursLines } from "./knowledge";
 import { appUrl, siteUrl } from "./site-url";
 import { getSite, type Site } from "./site";
@@ -16,6 +16,9 @@ export async function findSite(params: Promise<{ tenant: string }>): Promise<{ s
   return site && { site, base: key.startsWith("d~") ? "" : `/${site.slug}`, url: siteUrl(site) };
 }
 export async function needSite(params: Promise<{ tenant: string }>) { return (await findSite(params)) ?? notFound(); }
+
+/** Which pictures this kind of business can use: a shopping list, a prescription, a test slip or a student's question. */
+export const pictureKinds = (s: Pick<Site, "vertical">) => ([["lists", "list"], ["prescriptions", "prescription"], ["tests", "lab_slip"], ["doubts", "doubt"]] as const).filter(([f]) => hasFeature(s.vertical, f)).map(([, k]) => k);
 
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, "")}…`);
 export function siteTitle(s: Site) {

@@ -2,20 +2,10 @@
 import { Phone } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createApi, customerText, formatPaise, isFinished, when, type CustomerKey, type Locale, type OrderStatus, type TrackedOrder } from "@accelsmb/core";
+import { customerText, formatPaise, isFinished, when, type CustomerKey, type Locale, type OrderStatus, type TrackedOrder } from "@accelsmb/core";
 import { PlacesMap } from "@/components/map";
-const api = createApi({ baseUrl: "" });
+import { api, openPayment } from "../../kit";
 
-type Paid = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
-type Razorpay = new (o: object) => { open: () => void };
-/** Razorpay's own script, loaded only when somebody pays. Card and UPI details never touch our pages. */
-const razorpay = () => new Promise<Razorpay>((done, fail) => {
-  const w = window as unknown as { Razorpay?: Razorpay };
-  if (w.Razorpay) return done(w.Razorpay);
-  const s = document.createElement("script"); s.src = "https://checkout.razorpay.com/v1/checkout.js";
-  s.onload = () => (w.Razorpay ? done(w.Razorpay) : fail(new Error("missing"))); s.onerror = () => { s.remove(); fail(new Error("blocked")); };
-  document.head.append(s);
-});
 type Step = Extract<OrderStatus, "ACKNOWLEDGED" | "ACCEPTED" | "PACKING" | "OUT_FOR_DELIVERY" | "READY_FOR_DISPATCH" | "DELIVERED">;
 const PATH: { delivery: Step[]; pickup: Step[] } = { delivery: ["ACKNOWLEDGED", "ACCEPTED", "PACKING", "OUT_FOR_DELIVERY", "DELIVERED"], pickup: ["ACKNOWLEDGED", "ACCEPTED", "PACKING", "READY_FOR_DISPATCH", "DELIVERED"] };
 const RANK: Record<string, number> = { ACKNOWLEDGED: 0, ACCEPTED: 1, PACKING: 2, READY_FOR_DISPATCH: 2, DISPATCHED: 2, OUT_FOR_DELIVERY: 3, DELIVERED: 5 };
@@ -35,9 +25,7 @@ export function OrderView({ siteId, name, base, color, locale, token, initial, c
     try {
       const p = await api.payOrder(siteId, token);
       if (p.provider === "practice") { setPractice(true); return; }
-      const Window = await razorpay();
-      new Window({ key: p.keyId, order_id: p.orderId, amount: p.amountPaise, currency: "INR", name, theme: { color },
-        handler: (r: Paid) => { setChecking(true); void api.orderPaid(siteId, { token, orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }).then(setO).catch(() => {}); } }).open();
+      await openPayment(p, name, color, (r) => { setChecking(true); void api.orderPaid(siteId, { token, orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }).then(setO).catch(() => {}); });
     } catch { setError("payFailed"); } finally { setBusy(false); }
   }, [color, name, siteId, token]);
   useEffect(() => { if (payNow && !opened.current && initial.status === "PLACED") { opened.current = true; window.history.replaceState(null, "", window.location.pathname); void pay(); } }, [initial.status, pay, payNow]);
@@ -51,6 +39,7 @@ export function OrderView({ siteId, name, base, color, locale, token, initial, c
       <header className="on-shop px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8"><div className="mx-auto max-w-3xl"><Link href={base || "/"} className="sign-type inline-flex min-h-11 items-center text-3xl">{name}</Link></div></header>
       <main className="mx-auto grid min-h-[70dvh] max-w-3xl content-start gap-8 px-5 py-8 sm:px-8">
         <div><p className="text-lg tabular-nums">{t("orderNumber")} {o.number}</p><div role="status"><h1 className="sign-type text-4xl sm:text-5xl">{t(headline)}</h1></div>
+          {o.scheduledFor && !over && !stopped && <p className="mt-3 text-2xl">{t("wantedFor")} <strong className="tabular-nums">{when(o.scheduledFor, locale)}</strong></p>}
           {o.etaAt && !over && !stopped && <p className="mt-3 text-2xl">{t("expectedAt")} <strong className="tabular-nums">{when(o.etaAt, locale)}</strong></p>}
           {o.reason && stopped && <p className="mt-3 text-lg">{o.reason}</p>}
           {o.refund && <p className="mt-3 text-lg font-semibold">{t(`refund_${o.refund}`)}</p>}</div>
@@ -66,6 +55,7 @@ export function OrderView({ siteId, name, base, color, locale, token, initial, c
           {o.rider.place && <PlacesMap rider={o.rider.place} home={o.place} outlet={o.outlet.place} label={t("riderMap")} />}
           {o.rider.code && <div><p className="text-lg">{t("riderCode")} <strong className="ml-2 text-4xl tabular-nums tracking-widest">{o.rider.code}</strong></p><p>{t("riderCodeHelp")}</p></div>}</section>}
         <section><ul className="grid gap-1 text-lg">{o.lines.map((l) => <li key={l.id} className={line}><span><span className="tabular-nums">{l.qty}</span> × {l.name}</span><span className="leader" aria-hidden /><span className="tabular-nums">{formatPaise(l.qty * l.pricePaise)}</span></li>)}
+          {o.discountPaise > 0 && <li className={line}><span>{t("discount")}</span><span className="leader" aria-hidden /><span className="tabular-nums">−{formatPaise(o.discountPaise)}</span></li>}
           {o.feePaise > 0 && <li className={line}><span>{t("deliveryFee")}</span><span className="leader" aria-hidden /><span className="tabular-nums">{formatPaise(o.feePaise)}</span></li>}
           <li className={`${line} text-2xl font-bold`}><span>{t("total")}</span><span className="leader" aria-hidden /><span className="tabular-nums">{formatPaise(o.totalPaise)}</span></li></ul>
           <p className="mt-2 text-lg">{o.paymentStatus === "paid" ? t("paid") : o.paymentMode === "cod" && !stopped ? t("toPay") : null}</p>

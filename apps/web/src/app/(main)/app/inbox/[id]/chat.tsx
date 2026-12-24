@@ -23,7 +23,7 @@ export function ChatView({ tenantId, initial, locale }: { tenantId: string; init
       </div>
       <ul className="grid gap-2" aria-live="polite">{c.messages.map((m) => { const mine = m.author !== "customer", status = messageStatusKey(m.status); return (
         <li key={m.id} className={`max-w-[85%] ${mine ? "justify-self-end" : "justify-self-start"}`}>
-          <div className={`whitespace-pre-line break-words rounded-2xl px-3.5 py-2 ${m.author === "customer" ? "rounded-bl-sm border border-line bg-panel" : m.author === "staff" ? "rounded-br-sm bg-brand text-white" : "rounded-br-sm bg-tint"}`}>{m.kind === "audio" && <strong className="block text-sm">{t("voiceNote")}</strong>}{m.body || (m.kind === "audio" ? "…" : "")}</div>
+          <div className={`whitespace-pre-line break-words rounded-2xl px-3.5 py-2 ${m.author === "customer" ? "rounded-bl-sm border border-line bg-panel" : m.author === "staff" ? "rounded-br-sm bg-brand text-white" : "rounded-br-sm bg-tint"}`}>{m.kind === "audio" && <strong className="block text-sm">{t("voiceNote")}</strong>}{m.fileId && <a href={`/api/v1/tenants/${tenantId}/files/${m.fileId}`} target="_blank" rel="noreferrer" className="block font-semibold underline">{t("openPicture")}</a>}{m.body || (m.kind === "audio" ? "…" : "")}</div>
           <p className={`text-sm ${m.status === "failed" ? "font-semibold text-bad" : "text-muted"} ${mine ? "text-right" : ""}`}>{[mine && (m.author === "staff" ? t("team") : m.author === "ai" ? "AI" : null), when(m.createdAt, locale), status && t(status)].filter(Boolean).join(", ")}</p>
         </li>); })}</ul>
       <div ref={end} className="scroll-mb-40" />

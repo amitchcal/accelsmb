@@ -1,15 +1,19 @@
 import { notFound } from "next/navigation";
-import { VERTICAL_PRESETS } from "@accelsmb/core";
+import Link from "next/link";
+import { VERTICAL_PRESETS, hasFeature, toolsFor, translate } from "@accelsmb/core";
 import { CatalogEditor } from "@/components/catalog-editor";
 import { StaffEditor } from "@/components/staff-editor";
 import { HttpError } from "@/server/errors";
 import { requirePage } from "@/server/page";
-import { getTenant, listCatalog, listStaff } from "@/server/services";
+import { getTenant, listCatalog, listStaff, me } from "@/server/services";
 import { listAudits } from "@/server/audit";
 import { siteContent, voiceScript } from "@/server/site";
 import { siteUrl } from "@/server/site-url";
 import { AuditPanel, FaqForm, VoiceScript, WebsiteForm } from "./website";
 import { ProfileForm, SettingsForm } from "./forms";
+import { ConnectionsForm, GrowthForm } from "./growth";
+import { getGrowth } from "@/server/agency";
+import { listConnections } from "@/server/incoming";
 import { OrderingForm, OutletsEditor, PaymentKeys } from "./ordering";
 import { getOrdering, listOutlets } from "@/server/outlets";
 import { paymentKeyId } from "@/server/payments";
@@ -20,12 +24,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const t = await getTenant(who, id).catch((e) => { if (e instanceof HttpError && e.status === 404) notFound(); throw e; });
+  const [growth, connections, mine] = await Promise.all([getGrowth(who, id), listConnections(who, id), me(who)]), tools = toolsFor({ capabilities: mine.capabilities, features: VERTICAL_PRESETS[t.vertical].features, modules: t.modules });
   const [items, staff, content, audits, script, outlets, ordering, keyId] = await Promise.all([listCatalog(who, id), listStaff(who, id), siteContent(who, id), listAudits(who, id), voiceScript(who, id), listOutlets(who, id), getOrdering(who, id), paymentKeyId(id)]);
   const url = siteUrl({ slug: t.slug, domain: t.customDomain });
-  const sections = [["settings", "Settings"], ["profile", "Business profile"], ["website", "Website"], ["questions", "Questions"], ["audit", "Audit"], ["voice", "AI voice"], ["catalog", "Catalog"], ["ordering", "Ordering"], ["staff", "Staff"]] as const;
+  const sections = [["settings", "Settings"], ["profile", "Business profile"], ["website", "Website"], ["questions", "Questions"], ["audit", "Audit"], ["voice", "AI voice"], ["catalog", "Catalog"], ["ordering", "Ordering"], ["growth", "Rewards"], ["connections", "Connections"], ["staff", "Staff"]] as const;
   return (
     <div className="grid gap-6" key={id}>
       <div><h1 className="text-3xl font-bold">{t.name}</h1><p className="text-muted">{VERTICAL_PRESETS[t.vertical].label} · {t.slug} · {t.status}</p></div>
+      <nav aria-label="Tools" className="flex flex-wrap gap-2">{tools.map((x) => <Link key={x.id} href={`/admin/tenants/${id}/${x.id}`} className="btn-quiet">{translate("en", x.label)}</Link>)}</nav>
       <nav aria-label="Sections" className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto bg-bg px-4 py-2">{sections.map(([h, l]) => <a key={h} href={`#${h}`} className="btn-quiet shrink-0">{l}</a>)}</nav>
       <section id="settings" className="scroll-mt-20"><SettingsForm tenant={t} /></section>
       <section id="profile" className="scroll-mt-20"><ProfileForm id={id} profile={t.profile} /></section>
@@ -35,6 +41,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       <section id="voice" className="scroll-mt-20"><VoiceScript script={script} /></section>
       <section id="catalog" className="scroll-mt-20"><CatalogEditor tenantId={id} items={items} canEdit /></section>
       <section id="ordering" className="grid scroll-mt-20 gap-6"><OrderingForm id={id} value={ordering} usualMinutes={VERTICAL_PRESETS[t.vertical].prepSlaMinutes ?? 45} on={t.modules.ordering} /><OutletsEditor id={id} outlets={outlets} /><PaymentKeys id={id} keyId={keyId} /></section>
+      <section id="growth" className="scroll-mt-20"><GrowthForm id={id} value={growth} catering={hasFeature(t.vertical, "catering")} /></section>
+      <section id="connections" className="scroll-mt-20"><ConnectionsForm id={id} list={connections} /></section>
       <section id="staff" className="scroll-mt-20"><StaffEditor tenantId={id} staff={staff} agency outlets={outlets} /></section>
     </div>
   );

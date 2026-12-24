@@ -2,7 +2,7 @@ import { findSite, llmsText } from "@/server/storefront";
 export const dynamic = "force-dynamic"; // one route for all three, because Next.js treats a folder named sitemap.xml specially
 
 const FILES: Record<string, (f: NonNullable<Awaited<ReturnType<typeof findSite>>>) => [type: string, body: string]> = {
-  "sitemap.xml": ({ site, url }) => ["application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url}</loc><lastmod>${site.updatedAt}</lastmod></url>${site.modules.ordering ? `<url><loc>${url}/order</loc></url>` : ""}<url><loc>${url}/privacy</loc></url><url><loc>${url}/terms</loc></url></urlset>\n`],
+  "sitemap.xml": ({ site, url }) => ["application/xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url}</loc><lastmod>${site.updatedAt}</lastmod></url>${site.modules.ordering ? `<url><loc>${url}/order</loc></url>` : ""}<url><loc>${url}/club</loc></url><url><loc>${url}/privacy</loc></url><url><loc>${url}/terms</loc></url></urlset>\n`],
   "llms.txt": ({ site, url }) => ["text/plain", llmsText(site, url)],
   // Used only on a client's own domain.
   "robots.txt": ({ url }) => ["text/plain", `User-agent: *\nAllow: /\nAllow: /api/v1/media/\nDisallow: /api/\n\nSitemap: ${url}/sitemap.xml\n`],
