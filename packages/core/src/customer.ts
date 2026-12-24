@@ -40,6 +40,9 @@ const T = {
   rateBad: ["We are sorry. Tell us what went wrong and we will contact you.", "हमें खेद है। बताइए क्या गलत हुआ, हम आपसे संपर्क करेंगे।", "আমরা দুঃখিত। কী ভুল হয়েছে জানান, আমরা যোগাযোগ করব।", "Humein khed hai. Batayein kya galat hua, hum aapse contact karenge."],
   rateSent: ["Thank you. Our team has your message.", "धन्यवाद। आपका संदेश हमारी टीम को मिल गया।", "ধন্যবাদ। আপনার বার্তা আমাদের টিম পেয়েছে।", "Dhanyavaad. Aapka message hamari team ko mil gaya."],
   rateGoogle: ["Review us on Google", "Google पर समीक्षा लिखें", "Google-এ রিভিউ লিখুন", "Google par review likhein"],
+  orderConfirmed: ["Thank you. Your order is confirmed.", "धन्यवाद। आपका ऑर्डर पक्का हो गया।", "ধন্যবাদ। আপনার অর্ডার নিশ্চিত হয়েছে।", "Dhanyavaad. Aapka order confirm ho gaya."],
+  finishOrder: ["Add your address and finish your order here:", "पता भरें और यहाँ ऑर्डर पूरा करें:", "ঠিকানা দিয়ে এখানে অর্ডার সম্পূর্ণ করুন:", "Address bharein aur yahan order poora karein:"],
+  open24: ["Open 24 hours", "24 घंटे खुला", "২৪ ঘণ্টা খোলা", "24 ghante khula"],
   notFound: ["This page does not exist.", "यह पेज मौजूद नहीं है।", "এই পাতাটি নেই।", "Yeh page maujood nahi hai."],
 } satisfies Record<string, [string, string, string, string]>;
 export type CustomerKey = keyof typeof T;
@@ -58,6 +61,8 @@ export function detectLocale(text: string, fallback: Locale): Locale {
 }
 /** The whole message must be the word, so "please don't stop" is an ordinary sentence. */
 export const isStop = (text: string) => /^\s*(stop|unsubscribe|band karo|बंद करो|बंद करें|বন্ধ করুন|বন্ধ)\s*[.!।]?\s*$/i.test(text);
+/** The whole message must mean yes. Used only while a cash order waits to be confirmed. */
+export const isYes = (text: string) => /^\s*(yes|y|ok|okay|confirm|haan|haan ji|ha|hyan|हाँ|हां|जी हाँ|হ্যাঁ|হ্যা)\s*[.!।]?\s*$/i.test(text);
 export const asksForHuman = (text: string) =>
   /\b(human|real person|agent|manager|owner|complaint|complain|refund|insaan|shikayat|call me)\b|शिकायत|इंसान|मैनेजर|रिफंड|অভিযোগ|ম্যানেজার|মানুষের সঙ্গে|রিফান্ড/i.test(text);
 

@@ -119,6 +119,10 @@ const T = {
   reviews: ["Reviews", "समीक्षाएँ", "রিভিউ", "Reviews"],
   getsBrief: ["Gets the 9 PM summary on WhatsApp", "रात 9 बजे WhatsApp पर सारांश मिले", "রাত ৯টায় WhatsApp-এ সারাংশ পাবেন", "Raat 9 baje WhatsApp par summary mile"],
   alertChat: ["A customer needs you", "एक ग्राहक को आपकी ज़रूरत है", "একজন গ্রাহকের আপনাকে দরকার", "Ek customer ko aapki zaroorat hai"],
+  alertOrder: ["New order", "नया ऑर्डर", "নতুন অর্ডার", "Naya order"],
+  alertOrderWaiting: ["An order is still waiting", "एक ऑर्डर अब भी इंतज़ार में है", "একটি অর্ডার এখনও অপেক্ষায়", "Ek order ab bhi wait kar raha hai"],
+  alertRefund: ["A refund needs your help", "एक रिफ़ंड में आपकी मदद चाहिए", "একটি রিফান্ডে আপনার সাহায্য দরকার", "Ek refund mein aapki madad chahiye"],
+  orderChanged: ["Someone else has just changed this order. Look again.", "किसी और ने अभी यह ऑर्डर बदला है। फिर देखें।", "অন্য কেউ এইমাত্র অর্ডারটি বদলেছেন। আবার দেখুন।", "Kisi aur ne abhi yeh order badla hai. Phir dekhein."],
   alertLead: ["New lead", "नया लीड", "নতুন লিড", "Naya lead"],
   alertTicket: ["An unhappy customer left feedback", "एक नाराज़ ग्राहक ने प्रतिक्रिया दी है", "একজন অসন্তুষ্ট গ্রাহক মতামত দিয়েছেন", "Ek naaraaz customer ne feedback diya hai"],
   agencyOnly: ["Manage your clients on the AccelSMB website.", "अपने क्लाइंट AccelSMB वेबसाइट पर संभालें।", "AccelSMB ওয়েবসাইটে আপনার ক্লায়েন্টদের পরিচালনা করুন।", "Apne clients AccelSMB website par manage karein."],
@@ -135,6 +139,7 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "offline") return "offline";
   if (code === "invalid_code") return "wrongCode";
   if (code === "rate_limited") return "tooMany";
+  if (code === "order_changed") return "orderChanged";
   if (code === "window_closed") return "windowClosed";
   if (code === "no_consent") return "needsPhone";
   if (code === "taken" || code === "invalid") return code;

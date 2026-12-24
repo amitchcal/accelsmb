@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { DAYS, LEAD_STAGES, LOCALES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, normalisePhone } from "./domain.ts";
+import type { Zone } from "./geofence.ts";
+import { ORDER_STATUSES } from "./order-machine.ts";
 import { TOGGLES } from "./rbac.ts";
 
 const RESERVED_SLUGS = new Set(["admin", "app", "api", "login", "dispatch", "www", "static", "offline"]);
@@ -90,8 +92,49 @@ export const createStaffSchema = z.object({
   phone: phoneSchema,
   role: z.enum(["operator", "delegated_manager"]),
   toggles: togglesSchema.default({}),
+  outletId: z.uuid().nullable().default(null),
 });
-export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager"]), toggles: togglesSchema, isActive: z.boolean(), getsBrief: z.boolean() }).partial();
+export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager"]), toggles: togglesSchema, isActive: z.boolean(), getsBrief: z.boolean(), outletId: z.uuid().nullable() }).partial();
+
+/** How a client takes orders. `prepMinutes: null` means the usual time for that kind of business. */
+export const orderingSchema = z.object({
+  cod: z.boolean().default(true),
+  /** A cash order rings the outlet only after the customer confirms it on WhatsApp. */
+  codConfirm: z.boolean().default(true),
+  codMaxPaise: paise.default(200_000), minOrderPaise: paise.default(0),
+  prepMinutes: z.number().int().min(5).max(600).nullable().default(null),
+});
+export type OrderingSettings = z.infer<typeof orderingSchema>;
+const lat = z.number().min(-90).max(90), lng = z.number().min(-180).max(180);
+const zone = z.object({ type: z.literal("Polygon"), coordinates: z.array(z.array(z.tuple([lng, lat])).min(4).max(500)).min(1).max(10) }).transform((v): Zone => v);
+export const outletSchema = z.object({
+  name: z.string().trim().min(2).max(120), address: z.string().trim().max(400).default(""), phone: phoneSchema.nullable().default(null),
+  lat: lat.nullable().default(null), lng: lng.nullable().default(null), radiusKm: z.number().positive().max(200).nullable().default(null), zone: zone.nullable().default(null),
+  baseFeePaise: paise.default(0), perKmFeePaise: paise.default(0), isActive: z.boolean().default(true),
+}).refine((o) => (o.lat === null) === (o.lng === null), { message: "Give both numbers of the map position", path: ["lat"] });
+export const acceptingSchema = z.object({ accepting: z.boolean() });
+export const riderSchema = z.object({ name: z.string().trim().min(2).max(80), phone: phoneSchema, outletId: z.uuid().nullable().default(null), isActive: z.boolean().default(true) });
+/** Keys of the client's own Razorpay account. They are encrypted on arrival and never shown again. */
+export const paymentKeysSchema = z.object({ keyId: z.string().trim().regex(/^rzp_(test|live)_[A-Za-z0-9]{8,40}$/, "A key id starts with rzp_test_ or rzp_live_"), keySecret: z.string().trim().min(10).max(200), webhookSecret: z.string().trim().min(10).max(200) });
+
+const basket = { items: z.array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(50) })).min(1).max(40), fulfilment: z.enum(["delivery", "pickup"]), place: z.object({ lat, lng }).nullable().default(null), outletId: z.uuid().nullable().default(null) };
+export const quoteSchema = z.object(basket);
+const orderToken = z.string().regex(/^[A-Za-z0-9_-]{24}$/);
+export const placeOrderSchema = z.object({
+  ...basket, name: z.string().trim().min(2, "Enter your name").max(80), phone: phoneSchema, address: z.string().trim().max(400).default(""), note: z.string().trim().max(500).default(""),
+  payment: z.enum(["prepaid", "cod"]), consent: z.boolean().default(false), key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), channel: z.enum(["pwa", "whatsapp", "voice"]).default("pwa"),
+  /** What the customer saw. If prices changed since, they are asked to look again. */
+  expectedTotalPaise: paise,
+}).refine((o) => o.fulfilment === "pickup" || o.address.length >= 5, { message: "Enter your address", path: ["address"] });
+export const orderTokenSchema = z.object({ token: orderToken });
+export const confirmOrderSchema = z.object({ token: orderToken, code: orderToken });
+export const paidSchema = z.object({ token: orderToken, orderId: z.string().max(80), paymentId: z.string().regex(/^pay_[A-Za-z0-9]{8,40}$/), signature: z.string().regex(/^[0-9a-f]{64}$/) });
+export const moveOrderSchema = z.object({ to: z.enum(ORDER_STATUSES), version: z.number().int().positive(), reason: z.string().trim().max(300).default("") });
+export const assignSchema = z.union([z.object({ riderId: z.uuid() }), z.object({ company: z.string().trim().min(2).max(60), trackingUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default("") })]);
+export const riderPlaceSchema = z.object({ token: orderToken, lat, lng });
+export const riderDeliverSchema = z.object({ token: orderToken, code: z.string().regex(/^\d{4}$/).optional(), photo: z.base64().max(11_000_000).optional() }).refine((v) => v.code || v.photo, "Enter the customer's code or take a photo");
+export const voiceOrderSchema = z.object({ to: phoneSchema, from: phoneSchema, items: z.array(z.object({ name: z.string().trim().min(1).max(160), qty: z.number().int().min(1).max(50).default(1) })).min(1).max(40) });
+export const voiceMenuSchema = z.object({ to: phoneSchema });
 
 export const requestCodeSchema = z.object({ phone: phoneSchema });
 export const verifyCodeSchema = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), client: z.enum(["web", "mobile"]).default("web") });

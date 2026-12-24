@@ -7,6 +7,7 @@ import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
+import { IN_STOCK } from "./usage";
 
 type In<S extends z.ZodType> = z.output<S>;
 const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view"];
@@ -25,8 +26,8 @@ function setters(columns: Record<string, unknown>, from: number) {
 }
 
 export async function me(who: Principal): Promise<Me> {
-  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; modules: Me["modules"] }>("select name, modules from tenants where id = $1", [who.tenantId])))[0] : undefined;
-  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)) };
+  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; modules: Me["modules"]; outlet: string | null }>("select name, modules, (select name from nodes where id = app_node()) as outlet from tenants where id = $1", [who.tenantId])))[0] : undefined;
+  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)), outletId: who.nodeId, outletName: t?.outlet ?? null };
 }
 
 export const setLocale = async (who: Principal, locale: string) => {
@@ -39,9 +40,9 @@ export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => 
   const [r] = await tx.query<AppHome>(
     `select t.name as "tenantName",
       (select count(*)::int from leads_crm where tenant_id = t.id and created_at >= ${ist("day")}) as "leadsToday",
-      (select count(*)::int from orders where tenant_id = t.id and status not in ('DELIVERED','REJECTED','CANCELLED')) as "openOrders",
+      (select count(*)::int from orders where tenant_id = t.id and status not in ('PLACED','DELIVERED','REJECTED','CANCELLED')) as "openOrders",
       (select count(*)::int from catalog_items where tenant_id = t.id and is_active) as "itemCount",
-      (select count(distinct i.item_id)::int from node_inventory i join catalog_items c on c.id = i.item_id where i.tenant_id = t.id and c.is_active and not i.in_stock) as "outOfStock",
+      (select count(*)::int from catalog_items c where c.tenant_id = t.id and c.is_active and not ${IN_STOCK}) as "outOfStock",
       (select count(*)::int from conversations where tenant_id = t.id and needs_human) as waiting,
       (select count(*)::int from reviews where tenant_id = t.id and ticket = 'open') as tickets,
       (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = t.id order by day desc limit 1) as brief
@@ -97,7 +98,7 @@ export const saveProfile = (who: Principal, id: string, v: In<typeof profileSche
 export const listCatalog = (who: Principal, id: string): Promise<CatalogItem[]> => as(who, async (tx) =>
   (await tx.query<Omit<CatalogItem, "pricePaise"> & { price: string }>(
     `select c.id, c.name, c.category, c.description, c.price_paise as price, c.is_active as "isActive",
-       not exists (select 1 from node_inventory i where i.item_id = c.id and not i.in_stock) as "inStock"
+       ${IN_STOCK} as "inStock"
      from catalog_items c where c.tenant_id = $1 order by c.category, c.name, c.id`, [id])).map(({ price, ...c }) => ({ ...c, pricePaise: Number(price) })));
 
 export const createItem = (who: Principal, id: string, v: In<typeof catalogItemSchema>) => as(who, async (tx) => {
@@ -113,25 +114,30 @@ export const updateItem = (who: Principal, id: string, itemId: string, v: In<typ
   await audit(tx, who, id, "catalog.updated", { itemId, ...v });
 });
 
-/** One switch per item. It covers every outlet until outlet-level stock arrives with FC-01. */
+/** One switch per item: every outlet for head office, their own outlet for outlet staff. */
 export const setStock = (who: Principal, id: string, itemId: string, inStock: boolean) => as(who, async (tx) => {
   if (!(await tx.query("select 1 from catalog_items where tenant_id = $1 and id = $2", [id, itemId])).length) throw notFound();
   await tx.query(
-    `insert into node_inventory (tenant_id, node_id, item_id, in_stock) select $1, n.id, $2, $3 from nodes n where n.tenant_id = $1
+    `insert into node_inventory (tenant_id, node_id, item_id, in_stock) select $1, n.id, $2, $3 from nodes n where n.tenant_id = $1 and (app_node() is null or n.id = app_node())
      on conflict (node_id, item_id) do update set in_stock = excluded.in_stock, updated_at = now()`, [id, itemId, inStock]);
   await audit(tx, who, id, "stock.changed", { itemId, inStock });
 });
 
 export const listStaff = (who: Principal, id: string): Promise<StaffMember[]> => as(who, (tx) =>
-  tx.query<StaffMember>(`select id, name, phone, role, toggles, is_active as "isActive", gets_brief as "getsBrief" from tenant_users where tenant_id = $1 order by name, id`, [id]));
+  tx.query<StaffMember>(`select id, name, phone, role, toggles, is_active as "isActive", gets_brief as "getsBrief", node_id as "outletId" from tenant_users where tenant_id = $1 order by name, id`, [id]));
 
 const cleanToggles = (t: Toggles) => Object.fromEntries(TOGGLES.map((k) => [k, t[k] === true]));
 
+/** Checks that an outlet belongs to this client before anyone is tied to it. */
+const outletOf = async (tx: Tx, id: string, outletId: string | null) => {
+  if (outletId && !(await tx.query("select 1 from nodes where tenant_id = $1 and id = $2", [id, outletId])).length) throw notFound();
+  return outletId;
+};
 export const createStaff = (who: Principal, id: string, v: In<typeof createStaffSchema>) => as(who, async (tx) => {
   // Only the agency hands out manager powers; a manager with can_manage_staff may add plain staff.
   if (who.role !== "agency_admin" && v.role !== "operator") throw forbidden();
-  const [u] = await tx.query<{ id: string }>("insert into tenant_users (tenant_id, name, phone, role, toggles) values ($1,$2,$3,$4,$5) returning id",
-    [id, v.name, v.phone, v.role, JSON.stringify(v.role === "delegated_manager" ? cleanToggles(v.toggles) : {})]);
+  const [u] = await tx.query<{ id: string }>("insert into tenant_users (tenant_id, name, phone, role, toggles, node_id) values ($1,$2,$3,$4,$5,$6) returning id",
+    [id, v.name, v.phone, v.role, JSON.stringify(v.role === "delegated_manager" ? cleanToggles(v.toggles) : {}), await outletOf(tx, id, v.outletId)]);
   await audit(tx, who, id, "staff.created", { userId: u!.id, role: v.role });
   return { id: u!.id };
 });
@@ -139,10 +145,10 @@ export const createStaff = (who: Principal, id: string, v: In<typeof createStaff
 export const updateStaff = (who: Principal, id: string, userId: string, v: In<typeof updateStaffSchema>) => as(who, async (tx) => {
   const [u] = await tx.query<{ role: string }>("select role from tenant_users where tenant_id = $1 and id = $2 for update", [id, userId]);
   if (!u) throw notFound();
-  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined || v.getsBrief !== undefined)) throw forbidden();
+  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined || v.getsBrief !== undefined || v.outletId !== undefined)) throw forbidden();
   const role = v.role ?? u.role;
   const toggles = role === "operator" ? {} : v.toggles && cleanToggles(v.toggles);
-  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive, gets_brief: v.getsBrief }, 3);
+  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive, gets_brief: v.getsBrief, node_id: v.outletId === undefined ? undefined : await outletOf(tx, id, v.outletId) }, 3);
   if (s.sql) await tx.query(`update tenant_users set ${s.sql} where tenant_id = $1 and id = $2`, [id, userId, ...s.values]);
   await audit(tx, who, id, "staff.updated", { userId, ...v });
 });

@@ -60,7 +60,7 @@ describe("each client's data is separate", () => {
     await expect(db.as(op(a), (tx) => tx.query("insert into catalog_items (tenant_id,name,category,price_paise) values ($1,'x','x',1)", [b]))).rejects.toThrow(/row-level security/);
   });
   it("cannot link its stock to another client's item, even as the agency", async () => {
-    await expect(db.as(admin, (tx) => tx.query("insert into node_inventory (tenant_id,node_id,item_id) select $1, (select id from nodes where tenant_id=$1), (select id from catalog_items where tenant_id=$2 limit 1)", [a, b]))).rejects.toThrow(/foreign key/);
+    await expect(db.as(admin, (tx) => tx.query("insert into node_inventory (tenant_id,node_id,item_id) select $1, (select id from nodes where tenant_id=$1 limit 1), (select id from catalog_items where tenant_id=$2 limit 1)", [a, b]))).rejects.toThrow(/foreign key/);
   });
   it("cannot attach a message to another client's chat, even as the agency", async () => {
     await expect(db.as(admin, (tx) => tx.query("insert into messages (tenant_id,conversation_id,author,status) select $1, id, 'staff', 'sent' from conversations where tenant_id=$2", [a, b]))).rejects.toThrow(/foreign key/);

@@ -4,6 +4,9 @@ import { getDb } from "./db";
 /** Automatic work for one business runs with that business's own rights, never with the agency's. */
 export const bot = (tenantId: string): Pick<Principal, "role" | "tenantId"> => ({ role: "operator", tenantId });
 
+/** In stock when at least one working outlet has it. Someone tied to one outlet sees that outlet only. No row means "in stock". */
+export const IN_STOCK = `exists (select 1 from nodes n where n.tenant_id = c.tenant_id and n.is_active and (app_node() is null or n.id = app_node()) and not exists (select 1 from node_inventory i where i.node_id = n.id and i.item_id = c.id and not i.in_stock))`;
+
 const usdToPaise = () => (Number(process.env.USD_INR) || 92.89) * 100;
 /** Estimates for the budget meter, from the blueprint's rates of 24 December 2026. The provider's own bill is the real figure. */
 export const COST = {

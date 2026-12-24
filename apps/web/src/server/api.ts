@@ -1,5 +1,5 @@
 import {
-  brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
+  acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
 } from "@accelsmb/core";
 import type { z } from "zod";
@@ -9,6 +9,9 @@ import { HttpError, forbidden, notFound } from "./errors";
 import { pushToUser, subscribe } from "./push";
 import { runAudit } from "./audit";
 import * as inbox from "./inbox";
+import * as orders from "./orders";
+import * as outlets from "./outlets";
+import { razorpayEvent, savePaymentKeys } from "./payments";
 import * as s from "./services";
 import * as site from "./site";
 import * as hooks from "./webhooks";
@@ -72,6 +75,23 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/media/:media/remove", "tenants.manage", null, ({ who, params }) => site.removeMedia(who, params.tenant!, params.media!)),
   route("POST", "/tenants/:tenant/audit", "tenants.manage", null, ({ who, params }) => runAudit(who, params.tenant!)),
 
+  route("GET", "/tenants/:tenant/outlets", "orders.manage", null, ({ who, params }) => outlets.listOutlets(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/outlets", "tenants.manage", outletSchema, ({ who, params, body }) => outlets.createOutlet(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/outlets/:outlet", "tenants.manage", outletSchema, ({ who, params, body }) => outlets.updateOutlet(who, params.tenant!, params.outlet!, body)),
+  route("PUT", "/tenants/:tenant/outlets/:outlet/accepting", "orders.manage", acceptingSchema, ({ who, params, body }) => outlets.setAccepting(who, params.tenant!, params.outlet!, body.accepting)),
+  route("GET", "/tenants/:tenant/outlets/:outlet/catalog", "catalog.view", null, ({ who, params }) => outlets.outletCatalog(who, params.tenant!, params.outlet!)),
+  route("PUT", "/tenants/:tenant/outlets/:outlet/stock/:item", "stock.toggle", stockSchema, ({ who, params, body }) => outlets.setOutletStock(who, params.tenant!, params.outlet!, params.item!, body.inStock)),
+  route("GET", "/tenants/:tenant/riders", "orders.manage", null, ({ who, params }) => outlets.listRiders(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/riders", "orders.manage", riderSchema, ({ who, params, body }) => outlets.createRider(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/riders/:rider", "orders.manage", riderSchema, ({ who, params, body }) => outlets.updateRider(who, params.tenant!, params.rider!, body)),
+  route("PUT", "/tenants/:tenant/ordering", "tenants.manage", orderingSchema, ({ who, params, body }) => outlets.saveOrdering(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/payment-keys", "tenants.manage", paymentKeysSchema, ({ who, params, body }) => savePaymentKeys(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/orders", "orders.manage", null, ({ who, params }) => orders.listOrders(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/orders/:order", "orders.manage", null, ({ who, params }) => orders.getOrder(who, params.tenant!, params.order!)),
+  route("POST", "/tenants/:tenant/orders/:order/move", "orders.manage", moveOrderSchema, ({ who, params, body }) => orders.moveOrder(who, params.tenant!, params.order!, body)),
+  route("POST", "/tenants/:tenant/orders/:order/assign", "orders.manage", assignSchema, ({ who, params, body }) => orders.assignOrder(who, params.tenant!, params.order!, body)),
+  route("GET", "/tenants/:tenant/orders/:order/photo", "orders.manage", null, ({ who, params }) => orders.deliveryPhoto(who, params.tenant!, params.order!)),
+
   // Open to website visitors. Each checks that the client's site is live and limits how often it can be used.
   route("GET", "/media/:media", "public", null, ({ params }) => site.mediaFile(params.media!)),
   route("POST", "/site/:site/chat/sync", "public", chatSyncSchema, ({ params, body }) => site.visitorChat(params.site!, body.visitor)),
@@ -79,11 +99,28 @@ export const ROUTES: Route[] = [
   route("POST", "/site/:site/chat/contact", "public", chatContactSchema, ({ params, body }) => site.visitorPhone(params.site!, body)),
   route("POST", "/site/:site/rate", "public", rateSchema, ({ params, body }) => site.rate(params.site!, body)),
 
+  route("POST", "/site/:site/quote", "public", quoteSchema, ({ params, body }) => orders.quote(params.site!, body)),
+  route("POST", "/site/:site/orders", "public", placeOrderSchema, ({ params, body }) => orders.placeOrder(params.site!, body)),
+  route("POST", "/site/:site/orders/track", "public", orderTokenSchema, ({ params, body }) => orders.track(params.site!, body.token)),
+  route("POST", "/site/:site/orders/pay", "public", orderTokenSchema, ({ params, body }) => orders.payAgain(params.site!, body.token)),
+  route("POST", "/site/:site/orders/paid", "public", paidSchema, ({ params, body }) => orders.orderPaid(params.site!, body.token, body.orderId, body.paymentId, body.signature)),
+  route("POST", "/site/:site/orders/practice-pay", "public", orderTokenSchema, ({ params, body }) => orders.practicePay(params.site!, body.token)),
+  route("POST", "/site/:site/orders/confirm", "public", confirmOrderSchema, ({ params, body }) => orders.confirmOrder(params.site!, body.token, body.code)),
+  route("POST", "/site/:site/orders/cancel", "public", orderTokenSchema, ({ params, body }) => orders.cancelByCustomer(params.site!, body.token)),
+  // A rider needs no account: the private link is the key to one delivery.
+  route("POST", "/rider/job", "public", orderTokenSchema, ({ body }) => orders.riderJob(body.token)),
+  route("POST", "/rider/start", "public", orderTokenSchema, ({ body }) => orders.riderStart(body.token)),
+  route("POST", "/rider/place", "public", riderPlaceSchema, ({ body }) => orders.riderPlace(body.token, body.lat, body.lng)),
+  route("POST", "/rider/deliver", "public", riderDeliverSchema, ({ body }) => orders.riderDeliver(body)),
+
   // Called by other systems. Each proves itself with a signature or a shared secret.
   route("GET", "/webhooks/whatsapp", "public", null, async ({ req }) => hooks.whatsappVerify(req)),
   route("POST", "/webhooks/whatsapp", "public", null, ({ req }) => hooks.whatsappEvents(req)),
   route("POST", "/webhooks/voice/bolna", "public", null, ({ req }) => hooks.voiceEvent(req)),
   route("POST", "/webhooks/voice/missed", "public", null, ({ req }) => hooks.missedCallEvent(req)),
+  route("POST", "/webhooks/voice/menu", "public", null, ({ req }) => hooks.voiceMenu(req)),
+  route("POST", "/webhooks/voice/order", "public", null, ({ req }) => hooks.voiceOrder(req)),
+  route("POST", "/webhooks/razorpay/:site", "public", null, ({ req, params }) => razorpayEvent(req, params.site!)),
   route("POST", "/jobs/run", "public", null, ({ req }) => hooks.jobsNow(req)),
 ];
 

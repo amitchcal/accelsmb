@@ -1,9 +1,11 @@
 import type { LeadStage, Locale, ModuleFlags, Role, TenantStatus, Vertical } from "./domain.ts";
 import type { QuotaLevel } from "./metering.ts";
 import type { Capability, Toggles } from "./rbac.ts";
-import type { Brand, BusinessProfile } from "./schemas.ts";
+import type { Zone } from "./geofence.ts";
+import type { Fulfilment, OrderStatus } from "./order-machine.ts";
+import type { Brand, BusinessProfile, OrderingSettings } from "./schemas.ts";
 
-export interface Me { userId: string; name: string; phone: string; role: Role; tenantId: string | null; tenantName: string | null; modules: ModuleFlags | null; locale: Locale; capabilities: Capability[] }
+export interface Me { userId: string; name: string; phone: string; role: Role; tenantId: string | null; tenantName: string | null; modules: ModuleFlags | null; locale: Locale; capabilities: Capability[]; outletId: string | null; outletName: string | null }
 export interface TenantSummary { id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; customDomain: string | null }
 export interface TenantDetail extends TenantSummary { defaultLocale: Locale; modules: ModuleFlags; profile: BusinessProfile; monthlyBudgetPaise: number; retainerPaise: number; brand: Brand; whatsappPhoneNumberId: string | null; voiceAgentId: string | null; voiceNumber: string | null }
 export interface TenantHealth extends TenantSummary {
@@ -11,7 +13,7 @@ export interface TenantHealth extends TenantSummary {
   leadsToday: number; leads7d: number; spentPaise: number; budgetPaise: number; quotaPercent: number; quotaLevel: QuotaLevel;
 }
 export interface CatalogItem { id: string; name: string; category: string; description: string; pricePaise: number; isActive: boolean; inStock: boolean }
-export interface StaffMember { id: string; name: string; phone: string; role: Role; toggles: Toggles; isActive: boolean; getsBrief: boolean }
+export interface StaffMember { id: string; name: string; phone: string; role: Role; toggles: Toggles; isActive: boolean; getsBrief: boolean; outletId: string | null }
 export interface AppHome { tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; brief: { day: string; data: BriefData } | null }
 
 export type MessageStatus = "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "test";
@@ -30,6 +32,25 @@ export interface AuditFinding { id: string; skill: string; category: string; tit
 export interface AuditResult { url: string; pages: number; scores: { skill: string; score: number | null }[]; assessed: number; total: number; findings: AuditFinding[] }
 export interface Audit { id: string; createdAt: string; result: AuditResult }
 export interface VisitorChat { messages: ChatMessage[]; mode: "ai" | "human"; needsHuman: boolean; waiting: boolean; hasPhone: boolean }
+
+export interface Outlet { id: string; code: string; name: string; isHq: boolean; isActive: boolean; accepting: boolean; address: string; phone: string | null; lat: number | null; lng: number | null; radiusKm: number | null; zone: Zone | null; baseFeePaise: number; perKmFeePaise: number }
+export interface Rider { id: string; name: string; phone: string; outletId: string | null; isActive: boolean }
+export interface OrderLine { id: string; name: string; qty: number; pricePaise: number }
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export interface OrderSummary { id: string; number: number; status: OrderStatus; version: number; fulfilment: Fulfilment; channel: "pwa" | "whatsapp" | "voice" | "pos"; outletId: string; outletName: string; name: string; items: OrderLine[]; totalPaise: number; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: "due" | "done" | "failed" | null; createdAt: string; etaAt: string | null }
+export interface OrderDetail extends OrderSummary {
+  phone: string; address: string; place: { lat: number; lng: number } | null; note: string; reason: string | null; subtotalPaise: number; feePaise: number; leadId: string | null;
+  events: { status: string; by: string; at: string }[];
+  delivery: { rider: string; phone: string | null; status: "assigned" | "started" | "delivered" | "cancelled"; link: string | null; trackingUrl: string | null; place: { lat: number; lng: number } | null; placeAt: string | null; hasPhoto: boolean } | null;
+}
+/** Why a basket cannot be ordered as it stands. */
+export type QuoteProblem = "closed" | "too_far" | "no_outlet" | "unavailable" | "minimum";
+export interface Quote { problem: QuoteProblem | null; outlet: { id: string; name: string; address: string; phone: string | null } | null; lines: OrderLine[]; unavailable: string[]; subtotalPaise: number; feePaise: number; totalPaise: number; minutes: number; minOrderPaise: number; cod: boolean; prepaid: boolean }
+/** What the browser needs to open the payment window. "practice" exists only on a developer's computer. */
+export type PayWith = { provider: "razorpay"; keyId: string; orderId: string; amountPaise: number } | { provider: "practice"; amountPaise: number };
+/** What the customer sees on their own order page. */
+export interface TrackedOrder { number: number; status: OrderStatus; fulfilment: Fulfilment; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: OrderSummary["refund"]; lines: OrderLine[]; subtotalPaise: number; feePaise: number; totalPaise: number; createdAt: string; etaAt: string | null; reason: string | null; outlet: { name: string; address: string; phone: string | null; place: { lat: number; lng: number } | null }; address: string; place: { lat: number; lng: number } | null; canCancel: boolean; rider: { name: string; phone: string | null; code: string | null; place: { lat: number; lng: number } | null; trackingUrl: string | null } | null }
+export interface RiderJob { business: string; number: number; status: "assigned" | "started" | "delivered" | "cancelled"; name: string; phone: string; address: string; place: { lat: number; lng: number } | null; note: string; items: { name: string; qty: number }[]; collectPaise: number; outlet: { name: string; address: string; phone: string | null } }
 
 export class ApiError extends Error {
   readonly status: number;
@@ -94,6 +115,33 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     siteSend: (site: string, visitor: string, text: string) => call<VisitorChat>("POST", `/site/${site}/chat`, { visitor, text }),
     siteContact: (site: string, input: unknown) => call<VisitorChat>("POST", `/site/${site}/chat/contact`, input),
     rate: (site: string, input: unknown) => call<{ ticket: boolean }>("POST", `/site/${site}/rate`, input),
+    outlets: (id: string) => call<Outlet[]>("GET", `/tenants/${id}/outlets`),
+    createOutlet: (id: string, input: unknown) => call<{ id: string }>("POST", `/tenants/${id}/outlets`, input),
+    updateOutlet: (id: string, outlet: string, input: unknown) => call<{ ok: true }>("PUT", `/tenants/${id}/outlets/${outlet}`, input),
+    setAccepting: (id: string, outlet: string, accepting: boolean) => call<{ ok: true }>("PUT", `/tenants/${id}/outlets/${outlet}/accepting`, { accepting }),
+    outletCatalog: (id: string, outlet: string) => call<CatalogItem[]>("GET", `/tenants/${id}/outlets/${outlet}/catalog`),
+    setOutletStock: (id: string, outlet: string, item: string, inStock: boolean) => call<{ ok: true }>("PUT", `/tenants/${id}/outlets/${outlet}/stock/${item}`, { inStock }),
+    riders: (id: string) => call<Rider[]>("GET", `/tenants/${id}/riders`),
+    createRider: (id: string, input: unknown) => call<{ id: string }>("POST", `/tenants/${id}/riders`, input),
+    updateRider: (id: string, rider: string, input: unknown) => call<{ ok: true }>("PUT", `/tenants/${id}/riders/${rider}`, input),
+    orders: (id: string) => call<OrderSummary[]>("GET", `/tenants/${id}/orders`),
+    order: (id: string, order: string) => call<OrderDetail>("GET", `/tenants/${id}/orders/${order}`),
+    moveOrder: (id: string, order: string, input: { to: OrderStatus; version: number; reason?: string }) => call<OrderDetail>("POST", `/tenants/${id}/orders/${order}/move`, input),
+    assignOrder: (id: string, order: string, input: { riderId: string } | { company: string; trackingUrl?: string }) => call<OrderDetail>("POST", `/tenants/${id}/orders/${order}/assign`, input),
+    saveOrdering: (id: string, input: OrderingSettings) => call<{ ok: true }>("PUT", `/tenants/${id}/ordering`, input),
+    savePaymentKeys: (id: string, input: unknown) => call<{ ok: true }>("PUT", `/tenants/${id}/payment-keys`, input),
+    quote: (site: string, input: unknown) => call<Quote>("POST", `/site/${site}/quote`, input),
+    placeOrder: (site: string, input: unknown) => call<{ token: string; pay: PayWith | null }>("POST", `/site/${site}/orders`, input),
+    track: (site: string, token: string) => call<TrackedOrder>("POST", `/site/${site}/orders/track`, { token }),
+    payOrder: (site: string, token: string) => call<PayWith>("POST", `/site/${site}/orders/pay`, { token }),
+    orderPaid: (site: string, input: unknown) => call<TrackedOrder>("POST", `/site/${site}/orders/paid`, input),
+    practicePay: (site: string, token: string) => call<TrackedOrder>("POST", `/site/${site}/orders/practice-pay`, { token }),
+    confirmOrder: (site: string, token: string, code: string) => call<TrackedOrder>("POST", `/site/${site}/orders/confirm`, { token, code }),
+    cancelOrder: (site: string, token: string) => call<TrackedOrder>("POST", `/site/${site}/orders/cancel`, { token }),
+    riderJob: (token: string) => call<RiderJob>("POST", "/rider/job", { token }),
+    riderStart: (token: string) => call<RiderJob>("POST", "/rider/start", { token }),
+    riderPlace: (token: string, lat: number, lng: number) => call<{ ok: true }>("POST", "/rider/place", { token, lat, lng }),
+    riderDeliver: (input: { token: string; code?: string; photo?: string }) => call<RiderJob>("POST", "/rider/deliver", input),
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),
   };

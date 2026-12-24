@@ -5,6 +5,8 @@ import { alertBusiness } from "./alerts";
 import { addTemplate, answer, deliver } from "./chat";
 import { getDb } from "./db";
 import { isLocal } from "./llm";
+import { moveIn, publish } from "./order-moves";
+import { checkPayment, refundDue } from "./payments";
 import { siteUrl } from "./site-url";
 import { bot } from "./usage";
 import { sendWhatsApp } from "./whatsapp";
@@ -41,7 +43,7 @@ const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d
 /** Work that happens on time rather than on a click. Safe to run as often as you like, and from two places at once. */
 export async function runJobs(now = new Date()): Promise<Record<string, number>> {
   const db = await getDb();
-  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0 };
+  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0 };
   const each = async <T extends { tenantId: string }>(rows: T[], count: keyof typeof done, work: (r: T) => Promise<unknown>) => {
     for (const r of rows) try { if ((await work(r)) !== false) done[count]++; } catch (e) { console.error(`Job ${count} failed`, e); }
   };
@@ -79,6 +81,17 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
     if (!id) return false;
     await deliver(r.tenantId, id);
   });
+
+  // Ordering. First ask Razorpay about open payments, so a paid order is never treated as abandoned.
+  await each(await list(`select x.provider_order_id as id, x.tenant_id as "tenantId" from payments x ${live} join orders o on o.id = x.order_id where x.status = 'created' and x.provider = 'razorpay' and x.created_at between now() - interval '2 days' and now() - interval '2 minutes' and (o.status = 'PLACED' or o.updated_at > now() - interval '1 hour') limit 100`), "payments", (r) => checkPayment(r.tenantId, r.id));
+  await each(await list(`select x.id, x.tenant_id as "tenantId" from orders x ${live} where x.status in ('PLACED','COD_CONFIRM') and x.created_at < $1::timestamptz - interval '30 minutes' limit 200`, [now.toISOString()]), "expired", (r) => db.as(bot(r.tenantId), (tx) => moveIn(tx, r.tenantId, r.id, "CANCELLED", "system", { reason: "Not paid or confirmed within 30 minutes" })));
+  await each(await list(`select distinct x.order_id as id, x.tenant_id as "tenantId" from order_events x ${live} where x.published_at is null limit 200`), "news", (r) => publish(r.tenantId, r.id));
+  // An order nobody has accepted alerts the outlet again every 3 minutes, for an hour.
+  for (const o of await db.system((tx) => tx.query<{ id: string; tenantId: string; outletId: string; number: string }>(
+    `update orders x set alerted_at = $1 from tenants t where t.id = x.tenant_id and t.status <> 'suspended' and x.status = 'ACKNOWLEDGED' and x.alerted_at < $1::timestamptz - interval '3 minutes' and x.confirmed_at > $1::timestamptz - interval '1 hour' returning x.id, x.tenant_id as "tenantId", x.node_id as "outletId", x.order_number as number`, [now.toISOString()]))) {
+    done.reminders++; await alertBusiness(o.tenantId, "alertOrderWaiting", `#${o.number}`, `/app/orders/${o.id}`, o.outletId);
+  }
+  await each(await list(`select distinct x.tenant_id as id, x.tenant_id as "tenantId" from payments x ${live} where x.status = 'refund_due' or (x.status = 'refunding' and x.refund_id is null and x.updated_at < now() - interval '10 minutes')`), "refunds", (r) => refundDue(r.tenantId));
 
   const ist = new Date(now.getTime() + 330 * 60_000), today = ist.toISOString().slice(0, 10);
   if (ist.getUTCHours() >= 21) await each(await list(`select t.id, t.id as "tenantId" from tenants t where t.status <> 'suspended' and not exists (select 1 from daily_briefs b where b.tenant_id = t.id and b.day = $1)`, [today]), "briefs", async ({ tenantId }) => {

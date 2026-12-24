@@ -42,12 +42,12 @@ export function signatureOk(raw: string, header: string | null): boolean {
 
 export interface WaEvent {
   numberId: string;
-  messages: { id: string; from: string; name: string; kind: "text" | "audio" | "other"; text: string; mediaId: string | null }[];
+  messages: { id: string; from: string; name: string; kind: "text" | "audio" | "other"; text: string; mediaId: string | null; /** A basket sent from the WhatsApp catalogue; each id is our own item id. */ basket: { id: string; qty: number }[] }[];
   statuses: { id: string; status: "sent" | "delivered" | "read" | "failed"; error: string | null }[];
 }
 type Raw = { entry?: { changes?: { field?: string; value?: {
   metadata?: { phone_number_id?: string }; contacts?: { wa_id?: string; profile?: { name?: string } }[];
-  messages?: { id?: string; from?: string; type?: string; text?: { body?: string }; audio?: { id?: string }; button?: { text?: string }; interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } }; image?: { caption?: string } }[];
+  messages?: { id?: string; from?: string; type?: string; text?: { body?: string }; audio?: { id?: string }; button?: { text?: string }; interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } }; image?: { caption?: string }; order?: { product_items?: { product_retailer_id?: string; quantity?: number }[] } }[];
   statuses?: { id?: string; status?: string; errors?: { code?: number }[] }[];
 } }[] }[] };
 export function parseEvents(raw: Raw): WaEvent[] {
@@ -59,6 +59,7 @@ export function parseEvents(raw: Raw): WaEvent[] {
         id: m.id!, from: `+${m.from}`, name: (v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name ?? "").slice(0, 80),
         kind: m.type === "audio" ? "audio" as const : ["text", "button", "interactive"].includes(m.type ?? "") ? "text" as const : "other" as const,
         text: (m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? m.image?.caption ?? "").slice(0, 4000), mediaId: m.audio?.id ?? null,
+        basket: (m.order?.product_items ?? []).slice(0, 40).flatMap((p) => (p.product_retailer_id && Number.isInteger(Number(p.quantity)) ? [{ id: p.product_retailer_id, qty: Math.min(50, Math.max(1, Number(p.quantity))) }] : [])),
       })),
       statuses: (v.statuses ?? []).filter((s) => s.id && ["sent", "delivered", "read", "failed"].includes(s.status ?? "")).map((s) => ({ id: s.id!, status: s.status as "sent", error: s.errors?.[0]?.code ? `WhatsApp error ${s.errors[0].code}` : null })),
     }];

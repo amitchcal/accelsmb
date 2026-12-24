@@ -31,6 +31,26 @@ export const WA_TEMPLATES = {
     en: "{{1}}, today: {{2}}. Open AccelSMB for details.",
     hi: "{{1}}, आज: {{2}}। विवरण के लिए AccelSMB खोलें।",
     bn: "{{1}}, আজ: {{2}}। বিস্তারিত দেখতে AccelSMB খুলুন।" } },
+  accelsmb_cod_confirm: { category: "utility", text: {
+    en: "{{1}}: you placed order {{2}} for {{3}}, to pay in cash. Reply YES or open this link to confirm it: {{4}} We start only after you confirm.",
+    hi: "{{1}}: आपने ऑर्डर {{2}} किया है, {{3}} नकद देने हैं। पक्का करने के लिए YES लिखें या यह लिंक खोलें: {{4}} आपके पक्का करने के बाद ही हम बनाना शुरू करेंगे।",
+    bn: "{{1}}: আপনি অর্ডার {{2}} দিয়েছেন, {{3}} নগদে দেবেন। নিশ্চিত করতে YES লিখুন বা এই লিঙ্ক খুলুন: {{4}} আপনি নিশ্চিত করলে তবেই আমরা শুরু করব।" } },
+  accelsmb_order_accepted: { category: "utility", text: {
+    en: "{{1}} has accepted your order {{2}}. Expected in about {{3}} minutes. Follow it here: {{4}} Thank you.",
+    hi: "{{1}} ने आपका ऑर्डर {{2}} स्वीकार कर लिया है। लगभग {{3}} मिनट लगेंगे। यहाँ देखें: {{4}} धन्यवाद।",
+    bn: "{{1}} আপনার অর্ডার {{2}} নিয়েছে। প্রায় {{3}} মিনিট লাগবে। এখানে দেখুন: {{4}} ধন্যবাদ।" } },
+  accelsmb_order_out: { category: "utility", text: {
+    en: "{{1}}: your order {{2}} is on its way. See the rider and your delivery code here: {{3}} Give the code only when you have the order.",
+    hi: "{{1}}: आपका ऑर्डर {{2}} रास्ते में है। राइडर और डिलीवरी कोड यहाँ देखें: {{3}} कोड तभी दें जब ऑर्डर मिल जाए।",
+    bn: "{{1}}: আপনার অর্ডার {{2}} রওনা হয়েছে। রাইডার ও ডেলিভারি কোড এখানে দেখুন: {{3}} অর্ডার হাতে পেলে তবেই কোড দিন।" } },
+  accelsmb_order_cancelled: { category: "utility", text: {
+    en: "{{1}}: your order {{2}} was cancelled. If you paid online, the full amount will be returned to you.",
+    hi: "{{1}}: आपका ऑर्डर {{2}} रद्द हो गया। अगर आपने ऑनलाइन भुगतान किया था, तो पूरी रकम वापस की जाएगी।",
+    bn: "{{1}}: আপনার অর্ডার {{2}} বাতিল হয়েছে। অনলাইনে টাকা দিয়ে থাকলে পুরো টাকা ফেরত দেওয়া হবে।" } },
+  accelsmb_order_link: { category: "utility", text: {
+    en: "{{1}}: your basket is ready. Add your address and pay here: {{2}} Thank you.",
+    hi: "{{1}}: आपकी टोकरी तैयार है। पता भरें और यहाँ भुगतान करें: {{2}} धन्यवाद।",
+    bn: "{{1}}: আপনার ঝুড়ি তৈরি। ঠিকানা দিন ও এখানে টাকা দিন: {{2}} ধন্যবাদ।" } },
 } satisfies Record<string, WaTemplate>;
 export type TemplateName = keyof typeof WA_TEMPLATES;
 /** Meta has no Hinglish, so those customers get English. */

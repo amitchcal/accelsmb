@@ -8,7 +8,7 @@ import { inBackground, planFollowups, receive, saveLead } from "./chat";
 import { getDb } from "./db";
 import { HttpError, notFound } from "./errors";
 import { businessFacts } from "./knowledge";
-import { bot } from "./usage";
+import { IN_STOCK, bot } from "./usage";
 
 export interface SiteItem { id: string; name: string; category: string; description: string; pricePaise: number; inStock: boolean }
 export interface Site { id: string; slug: string; name: string; domain: string | null; vertical: Vertical; locale: Locale; modules: ModuleFlags; profile: BusinessProfile; brand: Brand; items: SiteItem[]; faqs: Faq[]; media: MediaItem[]; updatedAt: string }
@@ -28,7 +28,7 @@ export async function getSite(key: string): Promise<Site | null> {
     return {
       ...rest, profile: profileSchema.parse(s!.profile), brand: brandSchema.parse(s!.brand), updatedAt: new Date(updated).toISOString(),
       items: (await tx.query<Omit<SiteItem, "pricePaise"> & { price: string }>(
-        `select c.id, c.name, c.category, c.description, c.price_paise as price, not exists (select 1 from node_inventory i where i.item_id = c.id and not i.in_stock) as "inStock"
+        `select c.id, c.name, c.category, c.description, c.price_paise as price, ${IN_STOCK} as "inStock"
          from catalog_items c where c.tenant_id = $1 and c.is_active order by c.category, c.name, c.id`, [t.id])).map(({ price, ...i }) => ({ ...i, pricePaise: Number(price) })),
       faqs: await listFaqs(tx, t.id), media: await listMedia(tx, t.id),
     };

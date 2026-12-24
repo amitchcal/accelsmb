@@ -39,7 +39,7 @@ export async function planFollowups(tx: Tx, tenantId: string, leadId: string) {
 export const stopFollowups = (tx: Tx, tenantId: string, leadId: string, reason: string) =>
   tx.query("update followups set status = 'cancelled', reason = $3 where tenant_id = $1 and lead_id = $2 and status = 'scheduled'", [tenantId, leadId, reason]);
 
-export interface Incoming { channel: "whatsapp" | "web"; externalId: string; name?: string; text: string; kind?: "text" | "audio" | "other"; mediaId?: string | null; providerId?: string }
+export interface Incoming { channel: "whatsapp" | "web"; externalId: string; name?: string; text: string; kind?: "text" | "audio" | "other"; mediaId?: string | null; providerId?: string; /** Sent back as it is, in place of an AI answer. */ autoReply?: string | null }
 
 /** Stores a customer's message and starts a reply. A repeated delivery of the same message does nothing. */
 export async function receive(tenantId: string, m: Incoming): Promise<string | null> {
@@ -56,17 +56,18 @@ export async function receive(tenantId: string, m: Incoming): Promise<string | n
       "insert into messages (tenant_id, conversation_id, author, kind, body, media_id, provider_id, status) values ($1,$2,'customer',$3,$4,$5,$6,'received') on conflict do nothing returning id",
       [tenantId, c!.id, kind, m.text, m.mediaId ?? null, m.providerId ?? null]);
     if (!added.length) return null;
-    const stop = wa && isStop(m.text), ai = t!.ai && c!.mode === "ai" && !stop && kind !== "other";
+    const stop = wa && isStop(m.text), ai = t!.ai && c!.mode === "ai" && !stop && !m.autoReply && kind !== "other";
     await tx.query(
       `update conversations set unread = unread + 1, last_customer_at = clock_timestamp(), last_message_at = clock_timestamp(), reply_due_at = case when $3::boolean then clock_timestamp() end,
-         needs_human = needs_human or $4::boolean where tenant_id = $1 and id = $2`, [tenantId, c!.id, ai, !ai && !stop && c!.mode === "ai"]);
+         needs_human = needs_human or $4::boolean where tenant_id = $1 and id = $2`, [tenantId, c!.id, ai, !ai && !stop && !m.autoReply && c!.mode === "ai"]);
     let send: string | null = null;
     if (c!.leadId && stop) {
       await tx.query("update leads_crm set opted_out = true where tenant_id = $1 and id = $2", [tenantId, c!.leadId]);
       await stopFollowups(tx, tenantId, c!.leadId, "The customer opted out");
       send = await addMessage(tx, tenantId, c!.id, "system", customerText(locale ?? t!.locale, "stopped"));
-    } else if (c!.leadId) await planFollowups(tx, tenantId, c!.leadId);
-    return { id: c!.id, ai, alert: !ai && !stop, isNew: lead?.isNew ?? false, send };
+    } else if (m.autoReply) send = await addMessage(tx, tenantId, c!.id, "system", m.autoReply);
+    else if (c!.leadId) await planFollowups(tx, tenantId, c!.leadId);
+    return { id: c!.id, ai, alert: !ai && !stop && !m.autoReply, isNew: lead?.isNew ?? false, send };
   });
   if (!done) return null;
   await inBackground(async () => {
