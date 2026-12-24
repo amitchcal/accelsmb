@@ -1,0 +1,12 @@
+specVersion: "v1beta"
+serviceId: "accelsmb-core"
+location: "asia-south1"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "accelsmb"
+      cloudSql:
+        instanceId: "accelsmb-sql"
+connectorDirs:
+  - "./connector"

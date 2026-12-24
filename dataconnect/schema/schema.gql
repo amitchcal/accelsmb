@@ -1,0 +1,161 @@
+# AccelSMB — Firebase SQL Connect (Cloud SQL PostgreSQL) Schema
+# 9 core multi-tenant tables strictly scoped by tenant_id.
+
+type Tenant @table(name: "tenants") {
+  id: UUID! @default(expr: "uuidV4()")
+  slug: String! @unique
+  name: String!
+  vertical: String! @default(value: "food_chain")
+  status: String! @default(value: "active") # active | suspended | trial
+  customDomain: String @unique @col(name: "custom_domain")
+  defaultLocale: String! @default(value: "en") @col(name: "default_locale")
+  supportedLocales: [String!]! @default(expr: "ARRAY['en','hi','bn','hinglish']") @col(name: "supported_locales")
+  profileJson: Any! @col(name: "profile_json")
+  brandConfig: Any! @col(name: "brand_config")
+  featureFlags: Any! @col(name: "feature_flags")
+  secretRefs: Any! @col(name: "secret_refs")
+  whatsappPhoneNumberId: String @col(name: "whatsapp_phone_number_id")
+  bolnaAgentId: String @col(name: "bolna_agent_id")
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+  updatedAt: Timestamp! @default(expr: "request.time") @col(name: "updated_at")
+}
+
+type Node @table(name: "nodes") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  code: String!
+  name: String!
+  isHq: Boolean! @default(value: false) @col(name: "is_hq")
+  status: String! @default(value: "active")
+  address: String!
+  phone: String
+  lat: Float!
+  lng: Float!
+  deliveryRadiusKm: Float! @default(value: 5.0) @col(name: "delivery_radius_km")
+  geofenceGeoJson: Any @col(name: "geofence_geojson")
+  baseDeliveryFeeInr: Float! @default(value: 30.0) @col(name: "base_delivery_fee_inr")
+  perKmFeeInr: Float! @default(value: 10.0) @col(name: "per_km_fee_inr")
+  hoursJson: Any! @col(name: "hours_json")
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+}
+
+type CatalogItem @table(name: "catalog_items") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  sku: String!
+  name: String!
+  category: String!
+  description: String
+  priceInr: Float! @col(name: "price_inr")
+  vegType: String @col(name: "veg_type") # veg | non_veg | egg | na
+  imageUrl: String @col(name: "image_url")
+  isActive: Boolean! @default(value: true) @col(name: "is_active")
+  metadataJson: Any! @col(name: "metadata_json") # modifiers, add-ons, weight_tiers, batch/expiry
+  sortOrder: Int! @default(value: 0) @col(name: "sort_order")
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+}
+
+type NodeInventory @table(name: "node_inventory", key: ["node", "catalogItem"]) {
+  tenant: Tenant!
+  node: Node!
+  catalogItem: CatalogItem! @col(name: "catalog_item_id")
+  mode: String! @default(value: "toggle") # toggle | counted
+  inStock: Boolean! @default(value: true) @col(name: "in_stock")
+  stockQty: Int @col(name: "stock_qty")
+  overridePriceInr: Float @col(name: "override_price_inr")
+  updatedAt: Timestamp! @default(expr: "request.time") @col(name: "updated_at")
+}
+
+type Order @table(name: "orders") {
+  id: UUID! @default(expr: "uuidV4()")
+  orderNumber: String! @unique @col(name: "order_number")
+  tenant: Tenant!
+  node: Node!
+  customerName: String! @col(name: "customer_name")
+  customerPhone: String! @col(name: "customer_phone")
+  channel: String! # pwa | whatsapp | voice | pos
+  sourceTag: String @col(name: "source_tag")
+  status: String! @default(value: "PLACED")
+  paymentMode: String! @col(name: "payment_mode") # prepaid | cod
+  paymentStatus: String! @default(value: "PENDING") @col(name: "payment_status")
+  codConfirmed: Boolean! @default(value: false) @col(name: "cod_confirmed")
+  itemsJson: Any! @col(name: "items_json")
+  subtotalInr: Float! @col(name: "subtotal_inr")
+  deliveryFeeInr: Float! @default(value: 0.0) @col(name: "delivery_fee_inr")
+  discountInr: Float! @default(value: 0.0) @col(name: "discount_inr")
+  totalInr: Float! @col(name: "total_inr")
+  couponCode: String @col(name: "coupon_code")
+  deliveryAddress: String @col(name: "delivery_address")
+  deliveryLat: Float @col(name: "delivery_lat")
+  deliveryLng: Float @col(name: "delivery_lng")
+  etaMinutes: Int @col(name: "eta_minutes")
+  version: Int! @default(value: 1)
+  notes: String
+  attachmentsJson: Any @col(name: "attachments_json") # Rx/grocery list images
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+  updatedAt: Timestamp! @default(expr: "request.time") @col(name: "updated_at")
+}
+
+type Fulfillment @table(name: "fulfillments") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  order: Order!
+  provider: String! @default(value: "inhouse") # inhouse | porter | shadowfax | shiprocket_quick | borzo | pidge | ondc
+  externalTrackingId: String @col(name: "external_tracking_id")
+  riderToken: String @unique @col(name: "rider_token")
+  riderName: String @col(name: "rider_name")
+  riderPhone: String @col(name: "rider_phone")
+  status: String! @default(value: "ASSIGNED")
+  otpCode: String @col(name: "otp_code")
+  proofPhotoUrl: String @col(name: "proof_photo_url")
+  lastLat: Float @col(name: "last_lat")
+  lastLng: Float @col(name: "last_lng")
+  assignedAt: Timestamp! @default(expr: "request.time") @col(name: "assigned_at")
+  deliveredAt: Timestamp @col(name: "delivered_at")
+}
+
+type LeadCrm @table(name: "leads_crm") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  node: Node
+  name: String!
+  phone: String!
+  email: String
+  source: String! # whatsapp | web | voice | meta_ads | ig | justdial | indiamart | qr | cold | referral
+  sourceTag: String @col(name: "source_tag")
+  stage: String! @default(value: "new") # new | contacted | booked | won | lost
+  aiSummary: String @col(name: "ai_summary")
+  handoffMode: String! @default(value: "ai") @col(name: "handoff_mode") # ai | human
+  tags: [String!]! @default(expr: "ARRAY[]::text[]")
+  estimatedValueInr: Float @default(value: 0.0) @col(name: "estimated_value_inr")
+  dripTouchCount: Int! @default(value: 0) @col(name: "drip_touch_count")
+  dripPaused: Boolean! @default(value: false) @col(name: "drip_paused")
+  optedOut: Boolean! @default(value: false) @col(name: "opted_out")
+  lastInteractionAt: Timestamp! @default(expr: "request.time") @col(name: "last_interaction_at")
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+}
+
+type OrderEvent @table(name: "order_events") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  order: Order!
+  eventType: String! @col(name: "event_type")
+  fromStatus: String @col(name: "from_status")
+  toStatus: String! @col(name: "to_status")
+  actorId: String @col(name: "actor_id")
+  payloadJson: Any! @col(name: "payload_json")
+  publishedToBus: Boolean! @default(value: false) @col(name: "published_to_bus")
+  createdAt: Timestamp! @default(expr: "request.time") @col(name: "created_at")
+}
+
+type UsageLedger @table(name: "usage_ledger") {
+  id: UUID! @default(expr: "uuidV4()")
+  tenant: Tenant!
+  metricType: String! @col(name: "metric_type") # llm_in_tok | llm_out_tok | wa_mktg | wa_utility | wa_auth | wa_service | bolna_min | sms_otp
+  quantity: Float!
+  unitCostInr: Float! @col(name: "unit_cost_inr")
+  totalCostInr: Float! @col(name: "total_cost_inr")
+  paidBy: String! @default(value: "client") @col(name: "paid_by") # client | agency
+  referenceId: String @col(name: "reference_id")
+  recordedAt: Timestamp! @default(expr: "request.time") @col(name: "recorded_at")
+}

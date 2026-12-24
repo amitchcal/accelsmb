@@ -1,0 +1,26 @@
+{
+  "version": "2.41.4",
+  "architecture": "data-driven-multi-tenant (ZERO cloning per client)",
+  "workflows": [
+    { "id": "WF-01", "category": "Core Platform", "name": "Instant Lead Capture & 15-Sec Reply", "nodes": "Webhook/Meta Lead Ads -> Set -> DB Upsert -> WhatsApp Cloud", "phase": "Phase 1B", "billingOwner": "Agency + Client WA" },
+    { "id": "WF-02", "category": "Core Platform", "name": "Justdial / IndiaMART Lead Parser", "nodes": "Gmail Trigger -> Gemini Extractor -> DB Insert -> WhatsApp Cloud", "phase": "Phase 1B", "billingOwner": "Agency + Client WA" },
+    { "id": "WF-03", "category": "Core Platform", "name": "24/7 AI FAQ & Slot Booker", "nodes": "WhatsApp Trigger -> DB History -> AI Agent (Gemini + pgvector + Calendar) -> WA", "phase": "Phase 1A", "billingOwner": "Client AI/WA" },
+    { "id": "WF-04", "category": "Core Platform", "name": "3-Touch Automated Follow-Up Drip", "nodes": "Schedule (10 AM) -> DB Unconverted -> Switch (D1/3/7) -> WA Template", "phase": "Phase 1A", "billingOwner": "Client WA" },
+    { "id": "WF-05", "category": "Core Platform", "name": "Google Review Booster & Shield", "nodes": "Webhook (Order/Bill) -> Wait 2h -> WA Buttons -> IF >=4 stars GBP else Owner Alert", "phase": "Phase 1A", "billingOwner": "Client WA" },
+    { "id": "WF-06", "category": "Core Platform", "name": "AI Google Review Auto-Responder", "nodes": "Schedule (6h) -> HTTP (GBP Reviews) -> IF Unreplied -> Gemini -> HTTP Reply", "phase": "Phase 1B", "billingOwner": "Client AI" },
+    { "id": "WF-07", "category": "Core Platform", "name": "Inactive Client Win-Back Engine", "nodes": "Schedule (Weekly) -> DB last_visit_date -> Loop -> WA Offer Template", "phase": "Phase 1B", "billingOwner": "Client WA (Mktg)" },
+    { "id": "WF-08", "category": "Core Platform", "name": "Festive & Segmented Broadcasts", "nodes": "Webhook (Admin Approve) -> DB Tag Filter -> Split Batches -> WA + Wait 2s", "phase": "Phase 1B", "billingOwner": "Client WA (Mktg)" },
+    { "id": "WF-09", "category": "Core Platform", "name": "Customer Referral & Coupon Tracker", "nodes": "Webhook (Redeem) -> DB Match Code -> Code (Reward) -> WA Notify", "phase": "Phase 1B / 2A", "billingOwner": "Client WA" },
+    { "id": "WF-10", "category": "Core Platform", "name": "Daily 9 PM Owner Executive Brief", "nodes": "Schedule (9 PM IST) -> DB Aggregate -> Code (INR Format) -> WA/FCM", "phase": "Phase 1A", "billingOwner": "Client WA / Push" },
+    { "id": "WF-11", "category": "Vertical Add-On", "name": "Voice-Note-to-PDF Quotation", "nodes": "WA Trigger (Audio) -> Gemini Transcribe+JSON -> HTML -> PDF API -> WA Send", "phase": "Phase 2A/2B", "billingOwner": "Client AI/WA" },
+    { "id": "WF-12", "category": "Vertical Add-On", "name": "Broker / Partner Affiliate Portal", "nodes": "Webhook -> DB tag partner_id -> Trigger on Deal Change -> WA Notify", "phase": "Phase 2B", "billingOwner": "Client WA" },
+    { "id": "WF-13", "category": "Vertical Add-On", "name": "Automated Invoice & Late-Payment Chase", "nodes": "Schedule (11 AM) -> DB Unpaid -> Razorpay Link API -> Switch (D1/5/10) -> WA", "phase": "Phase 2B", "billingOwner": "Client WA" },
+    { "id": "WF-14", "category": "Vertical Add-On", "name": "24/7 Multilingual Admission Counselor", "nodes": "WA Trigger -> AI Agent (Fee/Batch FAQ + Structured Output) -> Switch -> Calendar/WA", "phase": "Phase 2B (Edutech)", "billingOwner": "Client AI/WA" },
+    { "id": "WF-15", "category": "Vertical Add-On", "name": "Photo-Based AI Doubt / Rx / List OCR", "nodes": "WA Trigger (Image) -> HTTP Fetch -> Gemini Vision -> pgvector -> WA Reply", "phase": "Phase 1B / 2B", "billingOwner": "Client AI/WA" },
+    { "id": "WF-16", "category": "Vertical Add-On", "name": "Weekly Parent Progress & Dropout Alert", "nodes": "Schedule (Sun) -> Sheets/DB Marks -> IF <60% or >=2 Abs -> Gemini -> WA", "phase": "Phase 2B (Edutech)", "billingOwner": "Client AI/WA" },
+    { "id": "WF-17", "category": "Vertical Add-On", "name": "Missed-Call-to-WhatsApp Recovery", "nodes": "Webhook (Bolna/Exotel Dropped Call) -> DB Log -> Instant WA Recovery Template", "phase": "Phase 1A", "billingOwner": "Client WA" },
+    { "id": "WF-18", "category": "Vertical Add-On", "name": "Membership Renewal & UPI Link Bot", "nodes": "Schedule (9 AM) -> DB Expiring 7d/1d -> Razorpay Link -> WA -> Paid Webhook", "phase": "Phase 2B (Gym)", "billingOwner": "Client WA" },
+    { "id": "WF-19", "category": "Vertical Add-On", "name": "WhatsApp Staff Attendance & Cash Close", "nodes": "WA Trigger (Staff) -> IF Pin vs Text -> Gemini Extract -> DB -> Flag Owner", "phase": "Phase 2B (Retail)", "billingOwner": "Client AI/WA" },
+    { "id": "WF-20", "category": "Vertical Add-On", "name": "2-Min Voice Note to Social & GBP Engine", "nodes": "WA Trigger (Audio) -> Gemini 3 Formats -> Owner Approve -> Meta Graph + GBP API", "phase": "Phase 2B (All)", "billingOwner": "Client AI" }
+  ]
+}

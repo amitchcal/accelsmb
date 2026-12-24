@@ -1,0 +1,5 @@
+connectorId: "accelsmb-default"
+generate:
+  javascriptSdk:
+    outputDir: "../../src/lib/dataconnect-generated"
+    package: "@accelsmb/dataconnect"

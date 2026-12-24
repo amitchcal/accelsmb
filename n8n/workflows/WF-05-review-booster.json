@@ -1,0 +1,43 @@
+{
+  "name": "WF-05 Google Review Booster & Negative Shield (Multi-Tenant Master)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Order Delivered Outbox Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "parameters": { "httpMethod": "POST", "path": "accelsmb/wf05-review-booster" }
+    },
+    {
+      "id": "2",
+      "name": "Wait 2 Hours",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "parameters": { "amount": 2, "unit": "hours" }
+    },
+    {
+      "id": "3",
+      "name": "Send Rating Prompt Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [680, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v22.0/{{$json.body.whatsappPhoneNumberId}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{$env.META_WA_ACCESS_TOKEN}}" }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Order Delivered Outbox Trigger": { "main": [[{ "node": "Wait 2 Hours", "type": "main", "index": 0 }]] },
+    "Wait 2 Hours": { "main": [[{ "node": "Send Rating Prompt Template", "type": "main", "index": 0 }]] }
+  }
+}

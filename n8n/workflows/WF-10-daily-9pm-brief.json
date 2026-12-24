@@ -1,0 +1,25 @@
+{
+  "name": "WF-10 Daily 9 PM Owner Executive Brief (Multi-Tenant Master)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Schedule 9 PM IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [220, 300],
+      "parameters": { "rule": { "interval": [{ "field": "cronExpression", "expression": "0 21 * * *" }] } }
+    },
+    {
+      "id": "2",
+      "name": "Fetch Active Tenants",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [480, 300],
+      "parameters": { "method": "GET", "url": "={{$env.ACCELSMB_APP_URL}}/api/tenants" }
+    }
+  ],
+  "connections": {
+    "Schedule 9 PM IST": { "main": [[{ "node": "Fetch Active Tenants", "type": "main", "index": 0 }]] }
+  }
+}

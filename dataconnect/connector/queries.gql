@@ -1,0 +1,87 @@
+# AccelSMB — Core Tenant-Scoped SQL Connect Queries & Mutations
+# Note: Production mutations require Firebase Auth custom claims matching tenantId.
+
+query ListTenants @auth(level: USER, insecureReason: "Agency admin guard enforced in Next.js API layer + custom claim check") {
+  tenants(orderBy: [{ createdAt: DESC }]) {
+    id
+    slug
+    name
+    vertical
+    status
+    customDomain
+    defaultLocale
+    featureFlags
+    brandConfig
+  }
+}
+
+query GetTenantByHost($host: String!) @auth(level: PUBLIC, insecureReason: "Storefront tenant resolution by public custom domain") {
+  tenants(where: { customDomain: { eq: $host }, status: { eq: "active" } }, limit: 1) {
+    id
+    slug
+    name
+    vertical
+    defaultLocale
+    supportedLocales
+    profileJson
+    brandConfig
+    featureFlags
+  }
+}
+
+query ListNodesByTenant($tenantId: UUID!) @auth(level: USER, insecureReason: "Enforce tenant_id match via custom claims in production") {
+  nodes(where: { tenant: { id: { eq: $tenantId } } }, orderBy: [{ isHq: DESC }, { name: ASC }]) {
+    id
+    code
+    name
+    isHq
+    status
+    address
+    lat
+    lng
+    deliveryRadiusKm
+    baseDeliveryFeeInr
+    perKmFeeInr
+  }
+}
+
+query ListOrdersByTenant($tenantId: UUID!, $limit: Int = 50) @auth(level: USER, insecureReason: "Enforce tenant_id match via custom claims in production") {
+  orders(
+    where: { tenant: { id: { eq: $tenantId } } }
+    orderBy: [{ createdAt: DESC }]
+    limit: $limit
+  ) {
+    id
+    orderNumber
+    status
+    paymentMode
+    paymentStatus
+    codConfirmed
+    customerName
+    customerPhone
+    channel
+    subtotalInr
+    deliveryFeeInr
+    totalInr
+    version
+    createdAt
+    node {
+      id
+      name
+      code
+    }
+  }
+}
+
+query ListPendingOutboxEvents($limit: Int = 100) @auth(level: NO_ACCESS) {
+  orderEvents(where: { publishedToBus: { eq: false } }, orderBy: [{ createdAt: ASC }], limit: $limit) {
+    id
+    eventType
+    fromStatus
+    toStatus
+    payloadJson
+    createdAt
+    tenant { id slug }
+    order { id orderNumber }
+  }
+}

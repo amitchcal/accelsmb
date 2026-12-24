@@ -1,0 +1,18 @@
+{
+  "name": "AccelSMB Operator & Storefront",
+  "short_name": "AccelSMB",
+  "description": "Multi-tenant SMB Growth, AI Inbox, CRM & Q-Commerce Ordering PWA",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#4e5b92",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
