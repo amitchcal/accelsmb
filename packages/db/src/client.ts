@@ -3,19 +3,21 @@ import { resolve } from "node:path";
 import type { Principal } from "@accelsmb/core";
 
 export type Row = Record<string, unknown>;
+/** Who is asking. `nodeId` limits someone to one outlet. */
+export type Who = Pick<Principal, "role" | "tenantId"> & { nodeId?: string | null };
 export interface Tx { query<T = Row>(sql: string, params?: unknown[]): Promise<T[]> }
 export interface Db {
   /** As the table owner. Only for migrations, seeding and sign-in, before a user is known. */
   system<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** As a signed-in person. Row-level security applies to every statement. */
-  as<T>(who: Pick<Principal, "role" | "tenantId">, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  as<T>(who: Who, fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Several statements, no parameters. Migrations only. */
   exec(sql: string): Promise<void>;
   close(): Promise<void>;
 }
 
-async function identify(tx: Tx, who: Pick<Principal, "role" | "tenantId">) {
-  await tx.query("select set_config('app.role', $1, true), set_config('app.tenant_id', $2, true)", [who.role, who.tenantId ?? ""]);
+async function identify(tx: Tx, who: Who) {
+  await tx.query("select set_config('app.role', $1, true), set_config('app.tenant_id', $2, true), set_config('app.node_id', $3, true)", [who.role, who.tenantId ?? "", who.nodeId ?? ""]);
   await tx.query("set local role accelsmb_app");
 }
 

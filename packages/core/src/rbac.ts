@@ -20,6 +20,8 @@ export interface Principal {
   role: Role;
   /** null only for agency_admin */
   tenantId: string | null;
+  /** Set for staff who work at one outlet: they see only its orders and stock. */
+  nodeId: string | null;
   toggles: Toggles;
   locale: string;
 }

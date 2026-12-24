@@ -6,7 +6,7 @@ import { VERIFY_SQL, migrate, openDb, seedSample, type Db } from "../src/index.t
 let db: Db, a: string, b: string;
 const op = (tenantId: string) => ({ role: "operator" as const, tenantId });
 const admin = { role: "agency_admin" as const, tenantId: null };
-const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits"];
+const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders"];
 // These may be added to but not rewritten, so an update is refused outright.
 const FIXED = ["daily_briefs", "site_audits"];
 
@@ -25,6 +25,9 @@ beforeAll(async () => {
       await tx.query("insert into knowledge_chunks (tenant_id,source,content,embedding) values ($1,'faq','x',array_fill(0.1, array[768])::vector)", [id]);
       const [o] = await tx.query<{ id: string }>("insert into orders (tenant_id,node_id,channel,payment_mode) values ($1,$2,'pwa','cod') returning id", [id, n!.id]);
       await tx.query("insert into fulfillments (tenant_id,order_id) values ($1,$2)", [id, o!.id]);
+      await tx.query("insert into payments (tenant_id,order_id,provider,provider_order_id,amount_paise) values ($1,$2,'practice',$3,100)", [id, o!.id, `p-${id}`]);
+      await tx.query("insert into riders (tenant_id,name,phone) values ($1,'x','+916000000092')", [id]);
+      await tx.query("insert into tenant_secrets (tenant_id,razorpay_key_id) values ($1,'x')", [id]);
       await tx.query("insert into order_events (tenant_id,order_id,event_type) values ($1,$2,'placed')", [id, o!.id]);
       await tx.query("insert into push_subscriptions (tenant_id,user_id,endpoint,keys) values ($1,$2,$3,'{}')", [id, u!.id, `https://x/${id}`]);
       const [l] = await tx.query<{ id: string }>("insert into leads_crm (tenant_id,phone,source) values ($1,'+916000000091','x') returning id", [id]);
@@ -76,13 +79,48 @@ describe("each client's data is separate", () => {
   });
 });
 
+describe("each outlet's work is separate (FC-01)", () => {
+  let one: string, two: string;
+  const branch = (nodeId: string) => ({ ...op(a), nodeId });
+  beforeAll(async () => {
+    await db.system(async (tx) => {
+      one = (await tx.query<{ id: string }>("select id from nodes where tenant_id=$1", [a]))[0]!.id;
+      two = (await tx.query<{ id: string }>("insert into nodes (tenant_id,code,name) values ($1,'TWO','Second') returning id", [a]))[0]!.id;
+      const [o] = await tx.query<{ id: string }>("insert into orders (tenant_id,node_id,channel,payment_mode) values ($1,$2,'pwa','cod') returning id", [a, two]);
+      const [r] = await tx.query<{ id: string }>("insert into riders (tenant_id,node_id,name,phone) values ($1,$2,'y','+916000000093') returning id", [a, two]);
+      await tx.query("insert into fulfillments (tenant_id,order_id,rider_id) values ($1,$2,$3)", [a, o!.id, r!.id]);
+      await tx.query("insert into order_events (tenant_id,order_id,event_type) values ($1,$2,'placed')", [a, o!.id]);
+      await tx.query("insert into payments (tenant_id,order_id,provider,provider_order_id,amount_paise) values ($1,$2,'practice','p-two',100)", [a, o!.id]);
+      await tx.query("insert into node_inventory (tenant_id,node_id,item_id) select $1,$2,id from catalog_items where tenant_id=$1 limit 1", [a, two]);
+    });
+  });
+  it.each(["orders", "fulfillments", "order_events", "payments", "node_inventory"])("%s: branch staff see one outlet, head office sees both", async (t) => {
+    const n = async (who: Parameters<Db["as"]>[0]) => (await db.as(who, (tx) => tx.query(`select 1 from ${t}`))).length;
+    const [x, y, all] = [await n(branch(one)), await n(branch(two)), await n(op(a))];
+    expect(x).toBeGreaterThan(0); expect(y).toBeGreaterThan(0); expect(all).toBe(x + y);
+  });
+  it("branch staff cannot change another outlet, its orders or its stock", async () => {
+    for (const q of ["update nodes set name = 'x' where id = $1 returning 1", "update orders set note = 'x' where node_id = $1 returning 1", "update node_inventory set in_stock = false where node_id = $1 returning 1"])
+      expect(await db.as(branch(one), (tx) => tx.query(q, [two])), q).toHaveLength(0);
+    await expect(db.as(branch(one), (tx) => tx.query("insert into orders (tenant_id,node_id,channel,payment_mode) values ($1,$2,'pwa','cod')", [a, two]))).rejects.toThrow(/row-level security/);
+    await expect(db.as(branch(one), (tx) => tx.query("update orders set node_id = $1", [two]))).rejects.toThrow(/row-level security/);
+    await expect(db.as(branch(one), (tx) => tx.query("insert into nodes (tenant_id,code,name) values ($1,'X','X')", [a]))).rejects.toThrow(/row-level security/);
+  });
+  it("another client's outlet id opens nothing", async () => expect(await db.as({ ...op(b), nodeId: two }, (tx) => tx.query("select 1 from orders"))).toHaveLength(0));
+  it("numbers orders separately for each client", async () => {
+    expect((await db.system((tx) => tx.query<{ n: string }>("select order_number as n from orders where tenant_id=$1 order by 1", [a]))).map((r) => Number(r.n))).toEqual([1, 2]);
+    expect((await db.system((tx) => tx.query<{ n: string }>("select order_number as n from orders where tenant_id=$1", [b]))).map((r) => Number(r.n))).toEqual([1]);
+  });
+  it("cannot erase an order or its history", async () => { for (const t of ["orders", "order_events", "fulfillments", "payments"]) await expect(db.as(admin, (tx) => tx.query(`delete from ${t}`)), t).rejects.toThrow(/permission denied/); });
+});
+
 describe("a client cannot raise its own powers", () => {
   it("cannot edit its own tenant record", async () => expect(await db.as(op(a), (tx) => tx.query("update tenants set status='active' where id=$1 returning 1", [a]))).toHaveLength(0));
   it("cannot create or become an agency admin", async () => {
     await expect(db.as(op(a), (tx) => tx.query("insert into tenant_users (name,phone,role) values ('x','+916000000099','agency_admin')"))).rejects.toThrow();
     await expect(db.as(op(a), (tx) => tx.query("update tenant_users set role='agency_admin', tenant_id=null"))).rejects.toThrow();
   });
-  it.each(["sessions", "otp_challenges"])("cannot read %s, and neither can the agency", async (t) => {
+  it.each(["sessions", "otp_challenges", "tenant_secrets", "order_counters"])("cannot read %s, and neither can the agency", async (t) => {
     await expect(db.as(admin, (tx) => tx.query(`select * from ${t}`))).rejects.toThrow(/permission denied/);
   });
   it("cannot see usage, webhooks or the audit log", async () => {

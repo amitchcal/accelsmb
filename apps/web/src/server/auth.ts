@@ -60,7 +60,7 @@ export async function principalFor(token: string | null | undefined): Promise<Pr
   if (!token) return null;
   const db = await getDb();
   const [p] = await db.system((tx) => tx.query<Principal>(
-    `select u.id as "userId", s.id as "sessionId", u.name, u.phone, u.role, u.tenant_id as "tenantId", u.toggles, u.locale
+    `select u.id as "userId", s.id as "sessionId", u.name, u.phone, u.role, u.tenant_id as "tenantId", u.node_id as "nodeId", u.toggles, u.locale
      from sessions s join tenant_users u on u.id = s.user_id left join tenants t on t.id = u.tenant_id
      where s.token_hash = $1 and s.expires_at > now() and ${ACTIVE}`, [sha(token)]));
   return p ?? null;
