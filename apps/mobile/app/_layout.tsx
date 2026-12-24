@@ -14,7 +14,7 @@ function Gate() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={status === "signed-in"}><Stack.Screen name="(tabs)" />
         <Stack.Screen name="chat/[id]" options={{ ...header, title: t("inbox") }} /><Stack.Screen name="customer/[id]" options={{ ...header, title: t("customers") }} /><Stack.Screen name="feedback" options={{ ...header, title: t("feedback") }} />
-        <Stack.Screen name="order/[id]" options={{ ...header, title: t("orders") }} /><Stack.Screen name="riders" options={{ ...header, title: t("riders") }} /></Stack.Protected>
+        <Stack.Screen name="order/[id]" options={{ ...header, title: t("orders") }} /><Stack.Screen name="tool/[id]" options={{ ...header, title: "" }} /><Stack.Screen name="riders" options={{ ...header, title: t("riders") }} /></Stack.Protected>
       <Stack.Protected guard={status === "signed-out"}><Stack.Screen name="login" /></Stack.Protected>
     </Stack>
   );

@@ -19,7 +19,7 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export const ClubForm = ({ siteId, locale, friend }: P & { friend?: string }) => { const t = (k: CustomerKey) => customerText(locale, k); return (
   <Ask locale={locale} button="joinClub" done="clubDone" send={(f) => api.joinClub(siteId, { name: s(f, "name"), phone: s(f, "phone"), consent: f.get("consent") === "on", ref: friend })}><NameAndPhone t={t} /><Agree required>{t("clubAgree")}</Agree></Ask>); };
 export const ContactForm = ({ siteId, locale }: P) => { const t = (k: CustomerKey) => customerText(locale, k); return (
-  <Ask locale={locale} button="send" done="contactSent" send={(f) => api.siteLead(siteId, { name: s(f, "name"), phone: s(f, "phone"), message: s(f, "message"), consent: f.get("consent") === "on" })}><NameAndPhone t={t} /><Labelled label={t("yourMessage")}><textarea name="message" rows={3} required maxLength={2000} className="field" /></Labelled><Agree>{t("orderConsent")}</Agree></Ask>); };
+  <Ask locale={locale} button="send" done="contactSent" send={(f) => api.siteLead(siteId, { name: s(f, "name"), phone: s(f, "phone"), message: s(f, "message"), consent: f.get("consent") === "on" })}><NameAndPhone t={t} /><Labelled label={t("yourMessage")}><textarea name="message" rows={3} required maxLength={2000} className="field" /></Labelled><Agree>{t("mayMessage")}</Agree></Ask>); };
 type Kind = "list" | "prescription" | "lab_slip" | "doubt";
 export function PictureForm({ siteId, locale, kinds }: P & { kinds: Kind[] }) {
   const t = (k: CustomerKey) => customerText(locale, k), [kind, setKind] = useState(kinds[0]!);
@@ -42,7 +42,7 @@ export function EstimateForm({ siteId, locale, base, purposes, items }: P & { ba
       {purposes.length > 1 ? <div className="grid gap-2 sm:grid-cols-2">{purposes.map((k) => <Choice key={k} name="purpose" on={purpose === k} pick={() => setPurpose(k)}>{t(`eq_${k}`)}</Choice>)}</div> : <p className="text-xl font-semibold">{t(`eq_${purpose}`)}</p>}
       {event && <div className="grid gap-4 sm:grid-cols-2"><Labelled label={t("eventDay")}><input type="date" name="day" min={istDay()} className="field" /></Labelled>{purpose !== "bridal" && <Labelled label={t("howMany")}><input type="number" name="people" min={1} max={20000} required defaultValue={50} className="field" /></Labelled>}<Labelled label={t("eventPlace")}><input name="place" maxLength={400} className="field" /></Labelled></div>}
       {items.length > 0 && <fieldset><legend className="mb-2 font-semibold">{t("chooseItems")}</legend><div className="max-h-96 divide-y divide-line overflow-y-auto rounded-lg border-2 border-line px-4">{items.map((i) => <label key={i.id} className="flex min-h-12 items-center gap-3"><input type="checkbox" name="item" value={i.id} className="size-5 shrink-0 accent-[var(--shop)]" /><span className="min-w-0 flex-1">{i.name}</span><span className="tabular-nums">{formatPaise(i.pricePaise)}</span></label>)}</div></fieldset>}
-      <Labelled label={t("tellMore")}><textarea name="note" rows={3} maxLength={1000} className="field" /></Labelled><NameAndPhone t={t} /><Agree>{t("orderConsent")}</Agree></Ask>
+      <Labelled label={t("tellMore")}><textarea name="note" rows={3} maxLength={1000} className="field" /></Labelled><NameAndPhone t={t} /><Agree>{t("mayMessage")}</Agree></Ask>
   );
 }
 export function ReportForm({ siteId, locale, token }: P & { token: string }) {

@@ -11,7 +11,7 @@ export function Tabs({ tabs }: { tabs: TabItem[] }) {
       <span className="mb-4 hidden px-3 pt-4 text-xl font-bold text-brand md:block">AccelSMB</span>
       {tabs.map(({ href, icon, label, wide }) => {
         const Icon = ICONS[icon], on = path === href || (href !== "/app" && path.startsWith(`${href}/`));
-        return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`${wide ? "hidden md:flex" : "flex"} min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[.8rem] md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${on ? "font-bold text-brand md:bg-tint" : "text-muted"}`}><Icon size={22} strokeWidth={on ? 2.5 : 2} aria-hidden />{label}</Link>;
+        return <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`${wide ? "hidden md:flex" : "flex"} min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[.8rem] md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-base ${on ? "font-bold text-brand md:bg-tint" : "text-muted"}`}><Icon size={22} className="shrink-0" strokeWidth={on ? 2.5 : 2} aria-hidden />{label}</Link>;
       })}
     </nav>
   );

@@ -37,7 +37,7 @@ export function BookForm({ siteId, name, base, locale, choices, services }: { si
                 {now && now.slots.length === 0 && <div className="grid gap-3"><p className="text-lg">{t("noTimes")}</p><label className="flex min-h-11 items-center gap-3 text-lg"><input type="checkbox" checked={wait} onChange={(e) => setWait(e.target.checked)} className="size-5 accent-[var(--shop)]" />{t("waitlist")}</label></div>}</fieldset>}
             <NameAndPhone t={t} />
             {thing.kind === "home_visit" && <Labelled label={t("visitAddress")}><textarea name="address" rows={2} required minLength={5} maxLength={400} autoComplete="street-address" className="field" /></Labelled>}
-            <Labelled label={t("note")}><input name="note" maxLength={500} className="field" /></Labelled><Agree>{t("orderConsent")}</Agree>
+            <Labelled label={t("note")}><input name="note" maxLength={500} className="field" /></Labelled><Agree>{t("mayMessage")}</Agree>
             {thing.advancePaise > 0 && !wait && <p className="text-lg">{t("advanceNote")} <strong className="tabular-nums">{formatPaise(thing.advancePaise)}</strong></p>}
             <p role="alert" className="font-semibold text-bad empty:hidden">{error && t(error)}</p>
             <button disabled={busy || (!queue && !time && !wait)} className="shop-btn on-shop w-full disabled:opacity-50">{t("confirmBooking")}{time && <span className="tabular-nums">{clock(time)}</span>}</button></>}

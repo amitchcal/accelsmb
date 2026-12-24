@@ -9,6 +9,8 @@
 @layer base {
   html { background: var(--color-bg); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
   body { font-family: var(--font-sans); line-height: 1.5; }
+  /* One long word or link must never make a page wider than the phone */
+  .grid > *, .flex > * { min-width: 0; }
   button, a, input, select, textarea { touch-action: manipulation; }
   button:not(:disabled), select { cursor: pointer; }
   :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }

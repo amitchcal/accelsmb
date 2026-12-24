@@ -20,6 +20,7 @@ export default function Orders() {
         <Pressable accessibilityRole="link" onPress={view} style={{ gap: 2 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}><Text style={[s.strong, { flex: 1, fontSize: 19, lineHeight: 28 }]}>#{o.number} {o.name}</Text><Text style={s.muted}>{when(o.createdAt, locale)}</Text></View>
           <Text style={[s.strong, { color: ring ? C.goldInk : ended ? C.bad : C.brand }]}>{t(`order_${o.status}`)}</Text>
+          {o.scheduledFor && !isFinished(o.status) && <Text style={[s.strong, { color: C.goldInk }]}>{t("wantedFor")} {when(o.scheduledFor, locale)}</Text>}
           <Text style={s.text}>{o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</Text>
           <Text style={[s.muted, o.refund === "failed" && { color: C.bad }]}>{formatPaise(o.totalPaise)}{money && `, ${t(money)}`}. {t(o.fulfilment)}.{many && ` ${o.outletName}.`}{o.etaAt && !isFinished(o.status) && ` ${t("expectedBy")} ${when(o.etaAt, locale)}.`}</Text>
         </Pressable>

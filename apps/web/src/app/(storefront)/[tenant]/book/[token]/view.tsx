@@ -9,7 +9,7 @@ export function Booking({ siteId, name, base, locale, token, initial }: { siteId
   useEffect(() => { if (over) return; const timer = setInterval(() => { if (!document.hidden) void api.booking(siteId, token).then(setB).catch(() => {}); }, 10_000); return () => clearInterval(timer); }, [over, siteId, token]);
   return (
     <><SiteHeader name={name} base={base} /><main className="mx-auto grid min-h-[60dvh] max-w-3xl content-start gap-7 px-5 py-8 text-lg sm:px-8">
-      <h1 role="status" className="sign-type text-4xl sm:text-5xl">{t(`bk_${b.status}`)}</h1>
+      <div role="status"><h1 className="sign-type text-4xl sm:text-5xl">{t(`bk_${b.status}`)}</h1></div>
       {b.queueNumber !== null && !over && <div><p>{t("yourNumber")}</p><p className="sign-type text-8xl tabular-nums">{b.queueNumber}</p>{waiting && <p>{b.serving !== null && <span className="block">{t("nowServing")}: <strong className="tabular-nums">{b.serving}</strong></span>}{b.ahead !== null && <span className="block">{t("aheadOfYou")}: <strong className="tabular-nums">{b.ahead}</strong></span>}</p>}</div>}
       <div className="text-2xl"><p className="font-bold">{b.what}</p>{b.withWhom !== b.what && <p>{b.withWhom}</p>}<p>{dayText(b.day, locale)}{b.startsAt && <>, <strong className="tabular-nums">{timeText(b.startsAt, locale)}</strong></>}</p>{b.kind === "table" && <p>{t("howMany")} {b.party}</p>}</div>
       {b.bill && <Link href={`${base}/bill/${b.bill}`} className="shop-btn on-shop justify-self-start">{t("payNow")}</Link>}

@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { LEAD_STAGES, errorKey, formatPaise, when, type MessageKey } from "@accelsmb/core";
 import { ChatRows } from "@/chat-rows";
 import { useSession } from "@/session";
+import { CustomerTools } from "@/tools/customer";
 import { Button, C, Dial, Input, Screen, s, useLoad } from "@/ui";
 
 export default function Customer() {
@@ -30,6 +31,7 @@ export default function Customer() {
       {l.followups.length > 0 && <>{heading("followups")}<View style={[s.panel, { gap: 6 }]}>{l.followups.map((f) => <View key={f.step} style={row}><Text style={s.text}>{when(f.dueAt, locale)}</Text><Text style={s.strong}>{t(f.status === "scheduled" ? "followupScheduled" : f.status === "sent" ? "followupSent" : "followupCancelled")}</Text></View>)}</View></>}
       {heading("reviews")}{l.reviews.map((r) => <View key={r.id} style={s.panel}><Text style={s.strong}>{r.rating ? `${r.rating} / 5` : t("reviewAsked")}</Text>{!!r.comment && <Text style={s.text}>{r.comment}</Text>}</View>)}
       <Button quiet busy={busy} label={t("askReview")} onPress={() => void act(() => api.askReview(tenantId, id), "reviewAsked")} />
+      <CustomerTools leadId={id} hasPhone={!!l.phone} />
     </>}</Screen>
   );
 }

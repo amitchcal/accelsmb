@@ -18,6 +18,7 @@ export function OrderBoard({ tenantId, initial, outlets, locale }: { tenantId: s
         <Link href={`/app/orders/${o.id}`} className="grid gap-1">
           <span className="flex items-baseline justify-between gap-3"><span className="text-xl font-bold tabular-nums">#{o.number} <span className="text-base">{o.name}</span></span><span className="shrink-0 text-sm text-muted">{when(o.createdAt, locale)}</span></span>
           <span className={`font-semibold ${ring ? "text-gold-ink" : o.status === "REJECTED" || o.status === "CANCELLED" ? "text-bad" : "text-brand"}`}>{t(`order_${o.status}`)}</span>
+          {o.scheduledFor && !isFinished(o.status) && <span className="font-semibold text-gold-ink">{t("wantedFor")} {when(o.scheduledFor, locale)}</span>}
           <span>{o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</span>
           <span className="text-sm">{formatPaise(o.totalPaise)}{money && <>, <span className={o.refund === "failed" ? "font-semibold text-bad" : ""}>{t(money)}</span></>}. {t(o.fulfilment)}.{outlets.length > 1 && ` ${o.outletName}.`}{o.etaAt && !isFinished(o.status) && ` ${t("expectedBy")} ${when(o.etaAt, locale)}.`}</span>
         </Link>

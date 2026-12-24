@@ -79,6 +79,14 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     return data as T;
   }
   return {
+    /** A private picture, fetched with the person's own sign-in. */
+    file: async (path: string): Promise<Blob> => {
+      const token = await opts.token?.();
+      let res: Response;
+      try { res = await fetch(`${opts.baseUrl}/api/v1${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }); } catch { throw new ApiError(0, "offline", "No connection"); }
+      if (!res.ok) throw new ApiError(res.status, "error", "Something went wrong");
+      return res.blob();
+    },
     requestCode: (phone: string) => call<{ ok: true }>("POST", "/auth/code", { phone }),
     verifyCode: (phone: string, code: string, client: "web" | "mobile") => call<{ me: Me; token?: string }>("POST", "/auth/verify", { phone, code, client }),
     logout: () => call<{ ok: true }>("POST", "/auth/logout", {}),

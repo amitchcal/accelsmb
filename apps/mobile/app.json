@@ -31,8 +31,8 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
+          "microphonePermission": "Lets you record your voice when you ask our team for a change.",
+          "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
       ]

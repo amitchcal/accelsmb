@@ -92,6 +92,8 @@ export const TOOL_TEXTS = {
   // Campaigns, codes, links, series
   campaigns: ["Offers", "ऑफ़र", "অফার", "Offers"],
   campaignsTitle: ["WhatsApp campaigns", "WhatsApp अभियान", "WhatsApp প্রচার", "WhatsApp campaigns"],
+  daysWord: ["days", "दिन", "দিন", "din"],
+  noSequences: ["No message series yet.", "अभी कोई संदेश शृंखला नहीं है।", "এখনও কোনো মেসেজ সিরিজ নেই।", "Abhi koi message series nahi hai."],
   noCampaigns: ["No campaigns yet.", "अभी कोई अभियान नहीं है।", "এখনও কোনো প্রচার নেই।", "Abhi koi campaign nahi hai."],
   newCampaign: ["New campaign", "नया अभियान", "নতুন প্রচার", "Naya campaign"],
   campaignName: ["Name, for you only", "नाम, सिर्फ़ आपके लिए", "নাম, শুধু আপনার জন্য", "Naam, sirf aapke liye"],
