@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DAYS, LOCALES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, normalisePhone } from "./domain.ts";
+import { DAYS, LEAD_STAGES, LOCALES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, normalisePhone } from "./domain.ts";
 import { TOGGLES } from "./rbac.ts";
 
 const RESERVED_SLUGS = new Set(["admin", "app", "api", "login", "dispatch", "www", "static", "offline"]);
@@ -25,6 +25,8 @@ export const profileSchema = z.object({
   city: z.string().trim().max(80).default(""),
   googleReviewUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default(""),
   hours: hoursSchema.default({}),
+  mapsUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default(""),
+  socialLinks: z.array(z.url({ protocol: /^https$/ })).max(8).default([]),
 });
 export type BusinessProfile = z.infer<typeof profileSchema>;
 
@@ -47,7 +49,31 @@ export const updateTenantSchema = z.object({
   modules: z.record(z.enum(MODULE_FLAGS), z.boolean()),
   monthlyBudgetPaise: paise,
   retainerPaise: paise,
+  whatsappPhoneNumberId: z.string().trim().regex(/^\d{5,25}$/, "This is a number from Meta, not a phone number").nullable(),
+  voiceAgentId: z.uuid().nullable(),
+  voiceNumber: phoneSchema.nullable(),
 }).partial();
+
+export const brandSchema = z.object({
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Choose a colour").default("#0a5c50"),
+  tagline: z.string().trim().max(120).default(""),
+});
+export type Brand = z.infer<typeof brandSchema>;
+export const faqsSchema = z.object({ faqs: z.array(z.object({ question: z.string().trim().min(3).max(200), answer: z.string().trim().min(1).max(1000) })).max(40) });
+export const mediaSchema = z.object({ kind: z.enum(["hero", "gallery"]), alt: z.string().trim().min(2, "Describe the picture in a few words").max(160), data: z.base64().max(11_000_000, "Choose a picture under 8 MB") });
+
+/** A long random value the visitor's browser keeps; it is the only key to that chat. */
+const visitor = z.string().regex(/^[A-Za-z0-9_-]{32,64}$/);
+export const chatSyncSchema = z.object({ visitor });
+export const chatSendSchema = z.object({ visitor, text: z.string().trim().min(1).max(1000) });
+export const chatContactSchema = z.object({ visitor, name: z.string().trim().max(80).default(""), phone: phoneSchema, consent: z.boolean() });
+export const rateSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{24}$/), rating: z.number().int().min(1).max(5), comment: z.string().trim().max(2000).default("") });
+
+export const staffReplySchema = z.object({ text: z.string().trim().min(1).max(4000) });
+export const modeSchema = z.object({ mode: z.enum(["ai", "human"]) });
+export const updateLeadSchema = z.object({ name: z.string().trim().max(120), stage: z.enum(LEAD_STAGES), notes: z.string().trim().max(4000) }).partial();
+export const createLeadSchema = z.object({ name: z.string().trim().min(1).max(120), phone: phoneSchema });
+export const missedCallSchema = z.object({ callId: z.string().trim().min(1).max(120), from: phoneSchema, to: phoneSchema });
 
 export const catalogItemSchema = z.object({
   name: z.string().trim().min(1).max(160),
@@ -65,7 +91,7 @@ export const createStaffSchema = z.object({
   role: z.enum(["operator", "delegated_manager"]),
   toggles: togglesSchema.default({}),
 });
-export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager"]), toggles: togglesSchema, isActive: z.boolean() }).partial();
+export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager"]), toggles: togglesSchema, isActive: z.boolean(), getsBrief: z.boolean() }).partial();
 
 export const requestCodeSchema = z.object({ phone: phoneSchema });
 export const verifyCodeSchema = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), client: z.enum(["web", "mobile"]).default("web") });

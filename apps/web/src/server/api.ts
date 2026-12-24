@@ -1,5 +1,5 @@
 import {
-  can, canAccessTenant, catalogItemSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
+  brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
 } from "@accelsmb/core";
 import type { z } from "zod";
@@ -7,7 +7,11 @@ import { COOKIE, SESSION_DAYS, endSession, principalFor, requestCode, verifyCode
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { pushToUser, subscribe } from "./push";
+import { runAudit } from "./audit";
+import * as inbox from "./inbox";
 import * as s from "./services";
+import * as site from "./site";
+import * as hooks from "./webhooks";
 
 interface Ctx<B> { req: Request; who: Principal; params: Record<string, string>; body: B }
 interface Route { method: string; path: string[]; access: "public" | "signed-in" | Capability; body?: z.ZodType; run: (c: Ctx<never>) => Promise<unknown> }
@@ -49,6 +53,38 @@ export const ROUTES: Route[] = [
   route("GET", "/tenants/:tenant/staff", "staff.view", null, ({ who, params }) => s.listStaff(who, params.tenant!)),
   route("POST", "/tenants/:tenant/staff", "staff.manage", createStaffSchema, ({ who, params, body }) => s.createStaff(who, params.tenant!, body)),
   route("PATCH", "/tenants/:tenant/staff/:user", "staff.manage", updateStaffSchema, ({ who, params, body }) => s.updateStaff(who, params.tenant!, params.user!, body)),
+
+  route("GET", "/tenants/:tenant/chats", "inbox.use", null, ({ who, params }) => inbox.listChats(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/chats/:chat", "inbox.use", null, ({ who, params }) => inbox.getChat(who, params.tenant!, params.chat!)),
+  route("POST", "/tenants/:tenant/chats/:chat/messages", "inbox.use", staffReplySchema, ({ who, params, body }) => inbox.reply(who, params.tenant!, params.chat!, body.text)),
+  route("PUT", "/tenants/:tenant/chats/:chat/mode", "inbox.use", modeSchema, ({ who, params, body }) => inbox.setMode(who, params.tenant!, params.chat!, body.mode)),
+  route("GET", "/tenants/:tenant/leads", "crm.use", null, ({ who, params }) => inbox.listLeads(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/leads", "crm.use", createLeadSchema, ({ who, params, body }) => inbox.createLead(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/leads/:lead", "crm.use", null, ({ who, params }) => inbox.getLead(who, params.tenant!, params.lead!)),
+  route("PATCH", "/tenants/:tenant/leads/:lead", "crm.use", updateLeadSchema, ({ who, params, body }) => inbox.updateLead(who, params.tenant!, params.lead!, body)),
+  route("POST", "/tenants/:tenant/leads/:lead/review", "crm.use", null, ({ who, params }) => inbox.askReview(who, params.tenant!, params.lead!)),
+  route("GET", "/tenants/:tenant/feedback", "crm.use", null, ({ who, params }) => inbox.listFeedback(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/feedback/:review/close", "crm.use", null, ({ who, params }) => inbox.closeTicket(who, params.tenant!, params.review!)),
+
+  route("PUT", "/tenants/:tenant/brand", "tenants.manage", brandSchema, ({ who, params, body }) => site.saveBrand(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/faqs", "tenants.manage", faqsSchema, ({ who, params, body }) => site.saveFaqs(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/media", "tenants.manage", mediaSchema, ({ who, params, body }) => site.addMedia(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/media/:media/remove", "tenants.manage", null, ({ who, params }) => site.removeMedia(who, params.tenant!, params.media!)),
+  route("POST", "/tenants/:tenant/audit", "tenants.manage", null, ({ who, params }) => runAudit(who, params.tenant!)),
+
+  // Open to website visitors. Each checks that the client's site is live and limits how often it can be used.
+  route("GET", "/media/:media", "public", null, ({ params }) => site.mediaFile(params.media!)),
+  route("POST", "/site/:site/chat/sync", "public", chatSyncSchema, ({ params, body }) => site.visitorChat(params.site!, body.visitor)),
+  route("POST", "/site/:site/chat", "public", chatSendSchema, ({ params, body }) => site.visitorSays(params.site!, body.visitor, body.text)),
+  route("POST", "/site/:site/chat/contact", "public", chatContactSchema, ({ params, body }) => site.visitorPhone(params.site!, body)),
+  route("POST", "/site/:site/rate", "public", rateSchema, ({ params, body }) => site.rate(params.site!, body)),
+
+  // Called by other systems. Each proves itself with a signature or a shared secret.
+  route("GET", "/webhooks/whatsapp", "public", null, async ({ req }) => hooks.whatsappVerify(req)),
+  route("POST", "/webhooks/whatsapp", "public", null, ({ req }) => hooks.whatsappEvents(req)),
+  route("POST", "/webhooks/voice/bolna", "public", null, ({ req }) => hooks.voiceEvent(req)),
+  route("POST", "/webhooks/voice/missed", "public", null, ({ req }) => hooks.missedCallEvent(req)),
+  route("POST", "/jobs/run", "public", null, ({ req }) => hooks.jobsNow(req)),
 ];
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -72,6 +108,7 @@ function assertSameSite(req: Request) {
 export async function handle(req: Request): Promise<Response> {
   const fail = (e: HttpError) => Response.json({ error: { code: e.code, message: e.message } }, { status: e.status, headers: { "cache-control": "no-store" } });
   try {
+    if (Number(req.headers.get("content-length") ?? 0) > 12_000_000) throw new HttpError(413, "invalid", "That is too large");
     const parts = new URL(req.url).pathname.replace(/^\/api\/v1\//, "").split("/").filter(Boolean);
     const found = ROUTES.map((r) => ({ r, params: match(r, parts) })).find((x) => x.params && x.r.method === req.method);
     if (!found) throw notFound();

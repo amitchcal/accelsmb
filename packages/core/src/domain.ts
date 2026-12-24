@@ -17,6 +17,8 @@ export type FulfillmentMode = "instant" | "slot" | "pickup" | "home_visit" | "ap
 /** One row of the blueprint's "Zero-Code Vertical Configuration Matrix". */
 export interface VerticalPreset {
   label: string;
+  /** The schema.org type search engines are told. */
+  schemaType: string;
   inventoryMode: InventoryMode;
   fulfillmentModes: FulfillmentMode[];
   prepSlaMinutes: number | null;
@@ -29,22 +31,25 @@ const shop: ModuleFlags = { ...base, ordering: true, payments: true };
 
 /** Adding a vertical means adding an entry here. Nothing else in the code may branch on the vertical's name. */
 export const VERTICAL_PRESETS = {
-  food_chain: { label: "Food chain", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
-  restaurant: { label: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
-  sweet_shop: { label: "Sweet shop", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
-  grocery: { label: "Grocery", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop },
-  pharmacy: { label: "Pharmacy", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
-  gym: { label: "Gym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
-  salon: { label: "Salon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
-  clinic: { label: "Clinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
-  coaching: { label: "Coaching institute", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
-  lab: { label: "Clinical lab", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
+  food_chain: { label: "Food chain", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
+  restaurant: { label: "Restaurant", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
+  sweet_shop: { label: "Sweet shop", schemaType: "Bakery", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
+  grocery: { label: "Grocery", schemaType: "GroceryStore", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop },
+  pharmacy: { label: "Pharmacy", schemaType: "Pharmacy", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
+  gym: { label: "Gym", schemaType: "ExerciseGym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
+  salon: { label: "Salon", schemaType: "BeautySalon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
+  clinic: { label: "Clinic", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
+  coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
+  lab: { label: "Clinical lab", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
 } satisfies Record<string, VerticalPreset>;
 export type Vertical = keyof typeof VERTICAL_PRESETS;
 export const VERTICALS = Object.keys(VERTICAL_PRESETS) as [Vertical, ...Vertical[]];
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];
+
+export const LEAD_STAGES = ["new", "contacted", "booked", "won", "lost"] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
 
 /** Money is always whole paise. Rupees exist only at the edges: input boxes and display. */
 export const rupeesToPaise = (rupees: number) => Math.round(rupees * 100);

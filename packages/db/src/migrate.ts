@@ -13,7 +13,7 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
 
 /** Every row should read "ok"; anything else names the problem. */
 export const VERIFY_SQL = `
-with expected(name) as (values ('tenants'),('tenant_users'),('nodes'),('catalog_items'),('node_inventory'),('leads_crm'),('knowledge_chunks'),('orders'),('fulfillments'),('order_events'),('processed_webhooks'),('usage_ledger'),('push_subscriptions'),('audit_log'),('otp_challenges'),('sessions'))
+with expected(name) as (values ('tenants'),('tenant_users'),('nodes'),('catalog_items'),('node_inventory'),('leads_crm'),('knowledge_chunks'),('orders'),('fulfillments'),('order_events'),('processed_webhooks'),('usage_ledger'),('push_subscriptions'),('audit_log'),('otp_challenges'),('sessions'),('faqs'),('media'),('conversations'),('messages'),('calls'),('followups'),('reviews'),('daily_briefs'),('site_audits'))
 select e.name, case
   when c.oid is null then 'missing table'
   when not c.relrowsecurity then 'row-level security is off'

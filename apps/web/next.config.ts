@@ -12,7 +12,7 @@ export default {
   poweredByHeader: false,
   agentRules: false,
   transpilePackages: ["@accelsmb/core", "@accelsmb/db"],
-  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "pg", "web-push"],
+  serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "pg", "web-push", "sharp"],
   turbopack: { root: join(import.meta.dirname, "../..") },
   headers: async () => [
     { source: "/(.*)", headers: [

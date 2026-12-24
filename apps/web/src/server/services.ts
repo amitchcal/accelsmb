@@ -1,5 +1,5 @@
 import {
-  VERTICAL_PRESETS, can, profileSchema, quota, TOGGLES,
+  VERTICAL_PRESETS, brandSchema, can, profileSchema, quota, TOGGLES,
   type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type Toggles, type Vertical,
   catalogItemSchema, createStaffSchema, createTenantSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema,
 } from "@accelsmb/core";
@@ -41,7 +41,10 @@ export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => 
       (select count(*)::int from leads_crm where tenant_id = t.id and created_at >= ${ist("day")}) as "leadsToday",
       (select count(*)::int from orders where tenant_id = t.id and status not in ('DELIVERED','REJECTED','CANCELLED')) as "openOrders",
       (select count(*)::int from catalog_items where tenant_id = t.id and is_active) as "itemCount",
-      (select count(distinct i.item_id)::int from node_inventory i join catalog_items c on c.id = i.item_id where i.tenant_id = t.id and c.is_active and not i.in_stock) as "outOfStock"
+      (select count(distinct i.item_id)::int from node_inventory i join catalog_items c on c.id = i.item_id where i.tenant_id = t.id and c.is_active and not i.in_stock) as "outOfStock",
+      (select count(*)::int from conversations where tenant_id = t.id and needs_human) as waiting,
+      (select count(*)::int from reviews where tenant_id = t.id and ticket = 'open') as tickets,
+      (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = t.id order by day desc limit 1) as brief
      from tenants t where t.id = $1`, [who.tenantId]);
   return r!;
 });
@@ -66,21 +69,21 @@ export const createTenant = (who: Principal, v: In<typeof createTenantSchema>) =
     "insert into tenants (slug, name, vertical, modules, profile, monthly_budget_paise, retainer_paise) values ($1,$2,$3,$4,$5,$6,$7) returning id",
     [v.slug, v.name, v.vertical, JSON.stringify(VERTICAL_PRESETS[v.vertical].modules), JSON.stringify({ phone: v.ownerPhone, whatsapp: v.ownerPhone }), v.monthlyBudgetPaise, v.retainerPaise]);
   await tx.query("insert into nodes (tenant_id, code, name, is_hq) values ($1,'MAIN','Main outlet',true)", [t!.id]);
-  await tx.query("insert into tenant_users (tenant_id, name, phone, role) values ($1,$2,$3,'operator')", [t!.id, v.ownerName, v.ownerPhone]);
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [t!.id, v.ownerName, v.ownerPhone]);
   await audit(tx, who, t!.id, "tenant.created", { slug: v.slug });
   return { id: t!.id };
 });
 
 export const getTenant = (who: Principal, id: string): Promise<TenantDetail> => as(who, async (tx) => {
   const [t] = await tx.query<Omit<TenantDetail, "monthlyBudgetPaise" | "retainerPaise"> & { b: string; r: string }>(
-    `select ${SUMMARY}, t.default_locale as "defaultLocale", t.modules, t.profile, t.monthly_budget_paise as b, t.retainer_paise as r from tenants t where t.id = $1`, [id]);
+    `select ${SUMMARY}, t.default_locale as "defaultLocale", t.modules, t.profile, t.brand, t.whatsapp_phone_number_id as "whatsappPhoneNumberId", t.voice_agent_id as "voiceAgentId", t.voice_number as "voiceNumber", t.monthly_budget_paise as b, t.retainer_paise as r from tenants t where t.id = $1`, [id]);
   if (!t) throw notFound();
   const { b, r, ...rest } = t;
-  return { ...rest, profile: profileSchema.parse(t.profile), monthlyBudgetPaise: Number(b), retainerPaise: Number(r) };
+  return { ...rest, profile: profileSchema.parse(t.profile), brand: brandSchema.parse(t.brand), monthlyBudgetPaise: Number(b), retainerPaise: Number(r) };
 });
 
 export const updateTenant = (who: Principal, id: string, v: In<typeof updateTenantSchema>) => as(who, async (tx) => {
-  const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, modules: v.modules && JSON.stringify(v.modules), monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise }, 2);
+  const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, modules: v.modules && JSON.stringify(v.modules), monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise, whatsapp_phone_number_id: v.whatsappPhoneNumberId, voice_agent_id: v.voiceAgentId, voice_number: v.voiceNumber }, 2);
   if (!s.sql) return;
   if (!(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
   await audit(tx, who, id, "tenant.updated", v);
@@ -120,7 +123,7 @@ export const setStock = (who: Principal, id: string, itemId: string, inStock: bo
 });
 
 export const listStaff = (who: Principal, id: string): Promise<StaffMember[]> => as(who, (tx) =>
-  tx.query<StaffMember>(`select id, name, phone, role, toggles, is_active as "isActive" from tenant_users where tenant_id = $1 order by name, id`, [id]));
+  tx.query<StaffMember>(`select id, name, phone, role, toggles, is_active as "isActive", gets_brief as "getsBrief" from tenant_users where tenant_id = $1 order by name, id`, [id]));
 
 const cleanToggles = (t: Toggles) => Object.fromEntries(TOGGLES.map((k) => [k, t[k] === true]));
 
@@ -136,10 +139,10 @@ export const createStaff = (who: Principal, id: string, v: In<typeof createStaff
 export const updateStaff = (who: Principal, id: string, userId: string, v: In<typeof updateStaffSchema>) => as(who, async (tx) => {
   const [u] = await tx.query<{ role: string }>("select role from tenant_users where tenant_id = $1 and id = $2 for update", [id, userId]);
   if (!u) throw notFound();
-  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined)) throw forbidden();
+  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined || v.getsBrief !== undefined)) throw forbidden();
   const role = v.role ?? u.role;
   const toggles = role === "operator" ? {} : v.toggles && cleanToggles(v.toggles);
-  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive }, 3);
+  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive, gets_brief: v.getsBrief }, 3);
   if (s.sql) await tx.query(`update tenant_users set ${s.sql} where tenant_id = $1 and id = $2`, [id, userId, ...s.values]);
   await audit(tx, who, id, "staff.updated", { userId, ...v });
 });
@@ -150,6 +153,7 @@ export function explainDbError(e: unknown): HttpError | null {
   if (code !== "23505") return null;
   if (constraint?.includes("slug")) return new HttpError(409, "taken", "That web address is already used by another client");
   if (constraint?.includes("domain")) return new HttpError(409, "taken", "That domain is already used by another client");
+  if (constraint?.includes("whatsapp") || constraint?.includes("voice")) return new HttpError(409, "taken", "That WhatsApp or voice number is already used by another client");
   if (constraint?.includes("phone")) return new HttpError(409, "taken", "That phone number already has an account");
   return new HttpError(409, "taken", "That already exists");
 }

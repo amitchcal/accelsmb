@@ -6,7 +6,9 @@ import { VERIFY_SQL, migrate, openDb, seedSample, type Db } from "../src/index.t
 let db: Db, a: string, b: string;
 const op = (tenantId: string) => ({ role: "operator" as const, tenantId });
 const admin = { role: "agency_admin" as const, tenantId: null };
-const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users"];
+const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits"];
+// These may be added to but not rewritten, so an update is refused outright.
+const FIXED = ["daily_briefs", "site_audits"];
 
 beforeAll(async () => {
   db = await openDb(process.env.TEST_DATABASE_URL ? { url: process.env.TEST_DATABASE_URL } : {});
@@ -25,6 +27,16 @@ beforeAll(async () => {
       await tx.query("insert into fulfillments (tenant_id,order_id) values ($1,$2)", [id, o!.id]);
       await tx.query("insert into order_events (tenant_id,order_id,event_type) values ($1,$2,'placed')", [id, o!.id]);
       await tx.query("insert into push_subscriptions (tenant_id,user_id,endpoint,keys) values ($1,$2,$3,'{}')", [id, u!.id, `https://x/${id}`]);
+      const [l] = await tx.query<{ id: string }>("insert into leads_crm (tenant_id,phone,source) values ($1,'+916000000091','x') returning id", [id]);
+      const [c] = await tx.query<{ id: string }>("insert into conversations (tenant_id,lead_id,channel,external_id) values ($1,$2,'whatsapp','+916000000091') returning id", [id, l!.id]);
+      await tx.query("insert into messages (tenant_id,conversation_id,author,status) values ($1,$2,'customer','received')", [id, c!.id]);
+      await tx.query("insert into calls (tenant_id,lead_id,provider,provider_call_id,direction,outcome) values ($1,$2,'x',$3,'inbound','missed')", [id, l!.id, id]);
+      await tx.query("insert into followups (tenant_id,lead_id,step,due_at) values ($1,$2,1,now())", [id, l!.id]);
+      await tx.query("insert into reviews (tenant_id,lead_id,token) values ($1,$2,$3)", [id, l!.id, id]);
+      await tx.query("insert into faqs (tenant_id,question,answer) values ($1,'q','a')", [id]);
+      await tx.query("insert into media (tenant_id,kind,width,height,bytes) values ($1,'hero',1,1,'x')", [id]);
+      await tx.query("insert into daily_briefs (tenant_id,day,data) values ($1,'2026-01-01','{}')", [id]);
+      await tx.query("insert into site_audits (tenant_id,result) values ($1,'{}')", [id]);
     }
   });
 });
@@ -38,7 +50,7 @@ describe("each client's data is separate", () => {
     const all = await db.as(admin, (tx) => tx.query<{ tenant_id: string }>(`select distinct tenant_id from ${t} where tenant_id is not null`));
     expect(all.length).toBeGreaterThan(1);
   });
-  it.each(TENANT_TABLES)("%s: cannot change another client's rows", async (t) => {
+  it.each(TENANT_TABLES.filter((t) => !FIXED.includes(t)))("%s: cannot change another client's rows", async (t) => {
     expect(await db.as(op(a), (tx) => tx.query(`update ${t} set tenant_id = tenant_id where tenant_id = $1 returning 1`, [b]))).toHaveLength(0);
   });
   it("cannot add a row for another client", async () => {
@@ -46,6 +58,13 @@ describe("each client's data is separate", () => {
   });
   it("cannot link its stock to another client's item, even as the agency", async () => {
     await expect(db.as(admin, (tx) => tx.query("insert into node_inventory (tenant_id,node_id,item_id) select $1, (select id from nodes where tenant_id=$1), (select id from catalog_items where tenant_id=$2 limit 1)", [a, b]))).rejects.toThrow(/foreign key/);
+  });
+  it("cannot attach a message to another client's chat, even as the agency", async () => {
+    await expect(db.as(admin, (tx) => tx.query("insert into messages (tenant_id,conversation_id,author,status) select $1, id, 'staff', 'sent' from conversations where tenant_id=$2", [a, b]))).rejects.toThrow(/foreign key/);
+  });
+  it("cannot erase what was said or reported", async () => {
+    for (const t of ["messages", "calls", "reviews", "daily_briefs"]) await expect(db.as(op(a), (tx) => tx.query(`delete from ${t}`)), t).rejects.toThrow(/permission denied/);
+    for (const t of FIXED) await expect(db.as(op(a), (tx) => tx.query(`update ${t} set tenant_id = tenant_id`)), t).rejects.toThrow(/permission denied/);
   });
   it("shows nothing when nobody is identified", async () => {
     expect(await db.as({ role: "" as never, tenantId: a }, (tx) => tx.query("select 1 from orders"))).toHaveLength(0);
