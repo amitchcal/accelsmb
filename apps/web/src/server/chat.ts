@@ -3,8 +3,12 @@ import type { Tx } from "@accelsmb/db";
 import { after } from "next/server";
 import { alertBusiness } from "./alerts";
 import { getDb } from "./db";
+import { quickReply, takePicture } from "./chat-extras";
+import { stopSequences } from "./email";
+import { sendInstagram } from "./incoming";
 import { findFacts } from "./knowledge";
 import { getLlm, type Turn } from "./llm";
+import { attribute, codeInText } from "./sources";
 import { COST, bot, recordUsage, recordWhatsApp } from "./usage";
 import { fetchMedia, sendWhatsApp, type TemplateRef } from "./whatsapp";
 
@@ -15,7 +19,7 @@ export async function inBackground(work: () => Promise<unknown>): Promise<void> 
 }
 
 /** Finds or creates the person behind a phone number, without overwriting what the staff wrote. */
-export async function saveLead(tx: Tx, tenantId: string, v: { phone: string; name?: string; source: string; consent?: boolean; locale?: Locale }): Promise<{ id: string; isNew: boolean }> {
+export async function saveLead(tx: Tx, tenantId: string, v: { phone: string; name?: string; source: string; consent?: boolean; locale?: Locale; /** The code of the printed QR or shared link they came from. */ link?: string | null }): Promise<{ id: string; isNew: boolean }> {
   const [l] = await tx.query<{ id: string; isNew: boolean }>(
     `insert into leads_crm (tenant_id, phone, name, source, whatsapp_consent_at, locale) values ($1,$2,$3,$4, case when $5::boolean then now() end, $6)
      on conflict (tenant_id, phone) where phone is not null do update set last_interaction_at = now(),
@@ -23,6 +27,7 @@ export async function saveLead(tx: Tx, tenantId: string, v: { phone: string; nam
        locale = coalesce(excluded.locale, leads_crm.locale),
        whatsapp_consent_at = coalesce(leads_crm.whatsapp_consent_at, excluded.whatsapp_consent_at)
      returning id, (xmax = 0) as "isNew"`, [tenantId, v.phone, v.name ?? "", v.source, v.consent ?? false, v.locale ?? null]);
+  await attribute(tx, tenantId, l!.id, v.source, v.link);
   return l!;
 }
 
@@ -39,7 +44,7 @@ export async function planFollowups(tx: Tx, tenantId: string, leadId: string) {
 export const stopFollowups = (tx: Tx, tenantId: string, leadId: string, reason: string) =>
   tx.query("update followups set status = 'cancelled', reason = $3 where tenant_id = $1 and lead_id = $2 and status = 'scheduled'", [tenantId, leadId, reason]);
 
-export interface Incoming { channel: "whatsapp" | "web"; externalId: string; name?: string; text: string; kind?: "text" | "audio" | "other"; mediaId?: string | null; providerId?: string; /** Sent back as it is, in place of an AI answer. */ autoReply?: string | null }
+export interface Incoming { channel: "whatsapp" | "web" | "instagram"; externalId: string; name?: string; text: string; kind?: "text" | "audio" | "image" | "document" | "other"; mediaId?: string | null; providerId?: string; /** Sent back as it is, in place of an AI answer. */ autoReply?: string | null }
 
 /** Stores a customer's message and starts a reply. A repeated delivery of the same message does nothing. */
 export async function receive(tenantId: string, m: Incoming): Promise<string | null> {
@@ -48,7 +53,7 @@ export async function receive(tenantId: string, m: Incoming): Promise<string | n
     const [t] = await tx.query<{ ai: boolean; locale: Locale }>("select modules->>'chatbot' = 'true' as ai, default_locale as locale from tenants where id = $1", [tenantId]);
     if (m.providerId && (await tx.query("select 1 from messages where tenant_id = $1 and provider_id = $2", [tenantId, m.providerId])).length) return null;
     const locale = m.text ? detectLocale(m.text, t!.locale) : undefined;
-    const lead = wa ? await saveLead(tx, tenantId, { phone: m.externalId, ...(m.name ? { name: m.name } : {}), source: "whatsapp", consent: true, ...(locale ? { locale } : {}) }) : null;
+    const lead = wa ? await saveLead(tx, tenantId, { phone: m.externalId, ...(m.name ? { name: m.name } : {}), source: "whatsapp", consent: true, link: codeInText(m.text), ...(locale ? { locale } : {}) }) : null;
     const [c] = await tx.query<{ id: string; mode: "ai" | "human"; leadId: string | null }>(
       `insert into conversations (tenant_id, lead_id, channel, external_id) values ($1,$2,$3,$4)
        on conflict (tenant_id, channel, external_id) do update set lead_id = coalesce(excluded.lead_id, conversations.lead_id) returning id, mode, lead_id as "leadId"`, [tenantId, lead?.id ?? null, m.channel, m.externalId]);
@@ -56,27 +61,40 @@ export async function receive(tenantId: string, m: Incoming): Promise<string | n
       "insert into messages (tenant_id, conversation_id, author, kind, body, media_id, provider_id, status) values ($1,$2,'customer',$3,$4,$5,$6,'received') on conflict do nothing returning id",
       [tenantId, c!.id, kind, m.text, m.mediaId ?? null, m.providerId ?? null]);
     if (!added.length) return null;
-    const stop = wa && isStop(m.text), ai = t!.ai && c!.mode === "ai" && !stop && !m.autoReply && kind !== "other";
+    const stop = wa && isStop(m.text), ai = t!.ai && c!.mode === "ai" && !stop && !m.autoReply && (kind === "text" || kind === "audio");
     await tx.query(
       `update conversations set unread = unread + 1, last_customer_at = clock_timestamp(), last_message_at = clock_timestamp(), reply_due_at = case when $3::boolean then clock_timestamp() end,
          needs_human = needs_human or $4::boolean where tenant_id = $1 and id = $2`, [tenantId, c!.id, ai, !ai && !stop && !m.autoReply && c!.mode === "ai"]);
     let send: string | null = null;
+    if (c!.leadId) await stopSequences(tx, tenantId, c!.leadId, "The customer wrote back");
     if (c!.leadId && stop) {
       await tx.query("update leads_crm set opted_out = true where tenant_id = $1 and id = $2", [tenantId, c!.leadId]);
       await stopFollowups(tx, tenantId, c!.leadId, "The customer opted out");
       send = await addMessage(tx, tenantId, c!.id, "system", customerText(locale ?? t!.locale, "stopped"));
     } else if (m.autoReply) send = await addMessage(tx, tenantId, c!.id, "system", m.autoReply);
     else if (c!.leadId) await planFollowups(tx, tenantId, c!.leadId);
-    return { id: c!.id, ai, alert: !ai && !stop && !m.autoReply, isNew: lead?.isNew ?? false, send };
+    return { id: c!.id, leadId: c!.leadId, ai, alert: !ai && !stop && !m.autoReply, isNew: lead?.isNew ?? false, send };
   });
   if (!done) return null;
   await inBackground(async () => {
     if (done.send) await deliver(tenantId, done.send);
     if (done.isNew) await alertBusiness(tenantId, "alertLead", m.name || m.externalId, `/app/inbox/${done.id}`);
     if (done.alert) await alertBusiness(tenantId, "alertChat", m.text, `/app/inbox/${done.id}`);
-    if (done.ai) await answer(tenantId, done.id);
+    if (kind === "image" && m.mediaId && m.providerId) await takePicture(tenantId, { conversationId: done.id, leadId: done.leadId, mediaId: m.mediaId, providerId: m.providerId });
+    if (!done.ai) return;
+    // Bookings, points and "where is my order" are looked up, not left to the AI.
+    const known = kind === "text" ? await quickReply(tenantId, m, done.leadId) : null;
+    if (known) await replyNow(tenantId, done.id, known); else await answer(tenantId, done.id);
   });
   return done.id;
+}
+/** Sends a looked-up answer, unless a person has taken the chat over in the meantime. */
+export async function replyNow(tenantId: string, conversationId: string, text: string): Promise<void> {
+  const id = await (await getDb()).as(bot(tenantId), async (tx) => {
+    const [c] = await tx.query("update conversations set reply_due_at = null where tenant_id = $1 and id = $2 and mode = 'ai' returning id", [tenantId, conversationId]);
+    return c ? addMessage(tx, tenantId, conversationId, "system", text) : null;
+  });
+  if (id) await deliver(tenantId, id);
 }
 
 export async function addMessage(tx: Tx, tenantId: string, conversationId: string, author: "ai" | "staff" | "system", body: string, template?: TemplateRef): Promise<string> {
@@ -85,10 +103,10 @@ export async function addMessage(tx: Tx, tenantId: string, conversationId: strin
   await tx.query("update conversations set last_message_at = clock_timestamp() where tenant_id = $1 and id = $2", [tenantId, conversationId]);
   return m!.id;
 }
-/** Queues an approved WhatsApp template for a person, in their WhatsApp chat. */
-export async function addTemplate(tx: Tx, tenantId: string, leadId: string, name: TemplateName, params: string[]): Promise<string> {
+/** Queues an approved WhatsApp template for a person, in their WhatsApp chat. `to` is another number that asked for their news, such as a parent's. */
+export async function addTemplate(tx: Tx, tenantId: string, leadId: string, name: TemplateName, params: string[], to?: string): Promise<string> {
   const [l] = await tx.query<{ phone: string; locale: Locale }>("select l.phone, coalesce(l.locale, t.default_locale) as locale from leads_crm l join tenants t on t.id = l.tenant_id where l.tenant_id = $1 and l.id = $2", [tenantId, leadId]);
-  const [c] = await tx.query<{ id: string }>("insert into conversations (tenant_id, lead_id, channel, external_id) values ($1,$2,'whatsapp',$3) on conflict (tenant_id, channel, external_id) do update set lead_id = excluded.lead_id returning id", [tenantId, leadId, l!.phone]);
+  const [c] = await tx.query<{ id: string }>("insert into conversations (tenant_id, lead_id, channel, external_id) values ($1,$2,'whatsapp',$3) on conflict (tenant_id, channel, external_id) do update set lead_id = case when $4::boolean then coalesce(conversations.lead_id, excluded.lead_id) else excluded.lead_id end returning id", [tenantId, leadId, to ?? l!.phone, !!to]);
   const language = templateLocale(l!.locale);
   return addMessage(tx, tenantId, c!.id, "system", renderTemplate(name, language, params), { name, language, params });
 }
@@ -101,6 +119,11 @@ export async function deliver(tenantId: string, messageId: string): Promise<void
      where m.tenant_id = $1 and m.id = $2 and m.status = 'queued' and c.id = m.conversation_id
      returning m.body, m.template, c.channel, c.external_id as "to", t.whatsapp_phone_number_id as "from", coalesce(c.last_customer_at > now() - interval '24 hours', false) as open`, [tenantId, messageId]))[0]);
   if (!m || m.channel === "web") return;
+  if (m.channel === "instagram") {
+    const r = m.open ? await sendInstagram(tenantId, m.to, m.body) : { status: "failed" as const, error: "More than 24 hours since the customer wrote" };
+    await db.as(who, (tx) => tx.query("update messages set status = $3, provider_id = $4, error = $5 where tenant_id = $1 and id = $2", [tenantId, messageId, r.status, r.status === "sent" ? r.providerId : null, r.status === "failed" ? r.error : null]));
+    return;
+  }
   const r = !m.template && !m.open ? { status: "failed" as const, error: "More than 24 hours since the customer wrote", account: false } : await sendWhatsApp(m.from, m.to, m.template ? { template: m.template } : { text: m.body });
   await db.as(who, (tx) => tx.query("update messages set status = $3, provider_id = $4, error = $5 where tenant_id = $1 and id = $2", [tenantId, messageId, r.status, r.status === "sent" ? r.providerId : null, r.status === "failed" ? r.error : null]));
   if (r.status === "sent") await recordWhatsApp(tenantId, m.template ? WA_TEMPLATES[m.template.name as TemplateName].category : "service");

@@ -20,7 +20,7 @@ async function readChat(tx: Tx, id: string, chatId: string): Promise<Chat> {
   const [c] = await tx.query<ChatSummary>(`select ${CHAT} and c.id = $2`, [id, chatId]);
   if (!c) throw notFound();
   const [w] = await tx.query<{ ok: boolean }>("select channel = 'web' or coalesce(last_customer_at > now() - interval '24 hours', false) as ok from conversations where tenant_id = $1 and id = $2", [id, chatId]);
-  const messages = await tx.query<ChatMessage>(`select id, author, kind, body, status, error, created_at as "createdAt" from messages where tenant_id = $1 and conversation_id = $2 order by created_at desc limit 200`, [id, chatId]);
+  const messages = await tx.query<ChatMessage>(`select m.id, m.author, m.kind, m.body, m.status, m.error, m.created_at as "createdAt", (select f.id from customer_files f where f.tenant_id = m.tenant_id and f.provider_id = m.provider_id limit 1) as "fileId" from messages m where m.tenant_id = $1 and m.conversation_id = $2 order by m.created_at desc limit 200`, [id, chatId]);
   return { ...iso(c, "lastMessageAt"), canReply: w!.ok, messages: messages.reverse().map((m) => iso(m, "createdAt")) };
 }
 export const getChat = (who: Principal, id: string, chatId: string): Promise<Chat> => as(who, async (tx) => {
@@ -37,7 +37,7 @@ export const setMode = (who: Principal, id: string, chatId: string, mode: "ai" |
 });
 export async function reply(who: Principal, id: string, chatId: string, text: string): Promise<Chat> {
   const messageId = await as(who, async (tx) => {
-    if (!(await readChat(tx, id, chatId)).canReply) throw new HttpError(409, "window_closed", "WhatsApp allows free replies only within 24 hours of the customer's last message");
+    if (!(await readChat(tx, id, chatId)).canReply) throw new HttpError(409, "window_closed", "WhatsApp and Instagram allow free replies only within 24 hours of the customer's last message");
     await switchMode(tx, who, id, chatId, "human");
     await tx.query("update leads_crm l set stage = 'contacted' from conversations c where c.tenant_id = $1 and c.id = $2 and l.id = c.lead_id and l.stage = 'new'", [id, chatId]);
     return addMessage(tx, id, chatId, "staff", text);
@@ -86,7 +86,8 @@ export const askReview = (who: Principal, id: string, leadId: string) => as(who,
 
 /** Open complaints first. */
 export const listFeedback = (who: Principal, id: string): Promise<Feedback[]> => as(who, async (tx) =>
-  (await tx.query<Feedback>(`select r.id, r.rating, r.comment, r.ticket, r.rated_at as "ratedAt", r.lead_id as "leadId", coalesce(l.name, '') as name, l.phone from reviews r left join leads_crm l on l.id = r.lead_id
+  (await tx.query<Feedback>(`select r.id, r.rating, r.comment, r.ticket, r.rated_at as "ratedAt", r.lead_id as "leadId", coalesce(l.name, '') as name, l.phone, n.name as "outletName", r.order_id as "orderId", r.escalated_at is not null as escalated, c.code as "apologyCode"
+     from reviews r left join leads_crm l on l.id = r.lead_id left join nodes n on n.id = r.node_id left join coupons c on c.id = r.coupon_id
      where r.tenant_id = $1 and r.rated_at is not null order by (r.ticket = 'open') desc nulls last, r.rated_at desc limit 200`, [id])).map((r) => iso(r, "ratedAt")));
 export const closeTicket = (who: Principal, id: string, reviewId: string) => as(who, async (tx) => {
   if (!(await tx.query("update reviews set ticket = 'closed' where tenant_id = $1 and id = $2 and ticket = 'open' returning id", [id, reviewId])).length) throw notFound();

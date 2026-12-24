@@ -14,6 +14,10 @@ export type ModuleFlags = Record<ModuleFlag, boolean>;
 export type InventoryMode = "toggle" | "counted";
 export type FulfillmentMode = "instant" | "slot" | "pickup" | "home_visit" | "appointment";
 
+/** What a kind of business needs beyond the common parts. Screens and rules look at these, never at the business type itself. */
+export const FEATURES = ["bookings", "queue", "tables", "home_visits", "trials", "memberships", "progress", "batches", "prescriptions", "lists", "reports", "doubts", "catering", "gifting", "bridal", "tests", "till", "preorder", "refills", "revisit"] as const;
+export type Feature = (typeof FEATURES)[number];
+
 /** One row of the blueprint's "Zero-Code Vertical Configuration Matrix". */
 export interface VerticalPreset {
   label: string;
@@ -24,6 +28,7 @@ export interface VerticalPreset {
   prepSlaMinutes: number | null;
   orderAttachments: boolean;
   modules: ModuleFlags;
+  features: Feature[];
 }
 
 const base: ModuleFlags = { website: true, chatbot: true, voice: true, crm: true, reviews: true, ordering: false, campaigns: false, payments: false };
@@ -31,18 +36,19 @@ const shop: ModuleFlags = { ...base, ordering: true, payments: true };
 
 /** Adding a vertical means adding an entry here. Nothing else in the code may branch on the vertical's name. */
 export const VERTICAL_PRESETS = {
-  food_chain: { label: "Food chain", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
-  restaurant: { label: "Restaurant", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop },
-  sweet_shop: { label: "Sweet shop", schemaType: "Bakery", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
-  grocery: { label: "Grocery", schemaType: "GroceryStore", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop },
-  pharmacy: { label: "Pharmacy", schemaType: "Pharmacy", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop },
-  gym: { label: "Gym", schemaType: "ExerciseGym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
-  salon: { label: "Salon", schemaType: "BeautySalon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
-  clinic: { label: "Clinic", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
-  coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base },
-  lab: { label: "Clinical lab", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base },
+  food_chain: { label: "Food chain", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop, features: ["catering", "till", "tables"] },
+  restaurant: { label: "Restaurant", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop, features: ["tables", "bookings", "catering", "till"] },
+  sweet_shop: { label: "Sweet shop", schemaType: "Bakery", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop, features: ["preorder", "gifting"] },
+  grocery: { label: "Grocery", schemaType: "GroceryStore", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop, features: ["batches", "lists", "refills"] },
+  pharmacy: { label: "Pharmacy", schemaType: "Pharmacy", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop, features: ["batches", "prescriptions", "refills"] },
+  gym: { label: "Gym", schemaType: "ExerciseGym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["memberships", "trials", "bookings"] },
+  salon: { label: "Salon", schemaType: "BeautySalon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["bookings", "home_visits", "bridal", "revisit"] },
+  clinic: { label: "Clinic", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["queue", "bookings", "home_visits", "prescriptions", "revisit"] },
+  coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["trials", "bookings", "progress", "doubts", "memberships"] },
+  lab: { label: "Clinical lab", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["home_visits", "bookings", "tests", "prescriptions", "reports"] },
 } satisfies Record<string, VerticalPreset>;
 export type Vertical = keyof typeof VERTICAL_PRESETS;
+export const hasFeature = (v: Vertical, f: Feature) => (VERTICAL_PRESETS[v].features as Feature[]).includes(f);
 export const VERTICALS = Object.keys(VERTICAL_PRESETS) as [Vertical, ...Vertical[]];
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;

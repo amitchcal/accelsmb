@@ -10,6 +10,8 @@ export type Capability =
   | "catalog.view" | "catalog.edit" | "stock.toggle"
   | "staff.view" | "staff.manage"
   | "inbox.use" | "crm.use" | "orders.manage"
+  | "bookings.manage" | "bills.manage" | "staffday.use" | "support.use"
+  | "campaigns.approve" | "reports.view" | "google.use"
   | "broadcast.send" | "analytics.view";
 
 export interface Principal {
@@ -27,7 +29,9 @@ export interface Principal {
 }
 
 /** Blueprint section 1: operators are strictly operational. */
-const OPERATIONAL: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inbox.use", "crm.use", "orders.manage"];
+const OPERATIONAL: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inbox.use", "crm.use", "orders.manage", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use"];
+/** Decisions for the whole business. Someone tied to one outlet does not make them. */
+const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "google.use", "bills.manage", "broadcast.send"];
 
 const TOGGLE_GRANTS: Record<Toggle, Capability[]> = {
   can_edit_catalog: ["catalog.edit"],
@@ -36,8 +40,9 @@ const TOGGLE_GRANTS: Record<Toggle, Capability[]> = {
   can_manage_staff: ["staff.view", "staff.manage"],
 };
 
-export function can(p: Pick<Principal, "role" | "toggles">, cap: Capability): boolean {
+export function can(p: Pick<Principal, "role" | "toggles"> & { nodeId?: string | null }, cap: Capability): boolean {
   if (p.role === "agency_admin") return true;
+  if (p.nodeId && HEAD_OFFICE.includes(cap)) return false;
   if (OPERATIONAL.includes(cap)) return true;
   // The four toggles belong to delegated managers only; an operator row carrying one gains nothing.
   if (p.role !== "delegated_manager") return false;

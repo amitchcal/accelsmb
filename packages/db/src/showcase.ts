@@ -1,0 +1,80 @@
+import { DAYS, VERTICAL_PRESETS, addDays, addMonths, istDay, type Vertical } from "@accelsmb/core";
+import type { Db, Tx } from "./client.ts";
+
+type Item = [name: string, category: string, paise: number, attributes?: { options?: { label: string; pricePaise: number }[]; cycleDays?: number; needsRx?: boolean }];
+type Bookable = [name: string, kind: "appointment" | "queue" | "table" | "home_visit" | "trial", minutes: number, seats: number, advancePaise: number];
+interface Extra { slug: string; name: string; vertical: Vertical; about: string; tagline: string; color: string; owner: [string, string]; items: Item[]; faqs: [string, string][] }
+/** One made-up client for each kind of shop that the first three do not cover. */
+const EXTRA: Extra[] = [
+  { slug: "demo-restaurant", name: "Demo Courtyard Kitchen", vertical: "restaurant", about: "A made-up family restaurant for trying the system.", tagline: "Home food at a shared table", color: "#7a3b1d", owner: ["Sample Owner Four", "+916000000041"],
+    items: [["Kosha Mangsho", "Mains", 42000], ["Luchi (4 pcs)", "Breads", 8000], ["Mishti Doi", "Desserts", 7000]], faqs: [["Do you cater for parties?", "Yes, from 20 people. Ask for an estimate on our website."]] },
+  { slug: "demo-grocer", name: "Demo Para Grocer", vertical: "grocery", about: "A made-up neighbourhood grocer for trying the system.", tagline: "Your list, packed and brought home", color: "#2f6b2f", owner: ["Sample Owner Five", "+916000000051"],
+    items: [["Basmati Rice", "Staples", 12000, { options: [{ label: "1 kg", pricePaise: 12000 }, { label: "5 kg", pricePaise: 56000 }], cycleDays: 30 }], ["Mustard Oil 1 L", "Staples", 18000, { cycleDays: 30 }], ["Toor Dal 1 kg", "Staples", 16000], ["Milk 500 ml", "Dairy", 3000]], faqs: [["Can I send a photo of my list?", "Yes, send it on WhatsApp or from our website."]] },
+  { slug: "demo-pharmacy", name: "Demo Health Chemist", vertical: "pharmacy", about: "A made-up medicine shop for trying the system.", tagline: "Medicines checked by a pharmacist", color: "#1f5f8b", owner: ["Sample Owner Six", "+916000000061"],
+    items: [["Sample BP Tablet (strip)", "Prescription", 9000, { needsRx: true, cycleDays: 30 }], ["Paracetamol (strip)", "Everyday", 3000], ["Digital Thermometer", "Devices", 25000]], faqs: [["Do I need a prescription?", "For some medicines, yes. The website asks for a photo when it is needed."]] },
+  { slug: "demo-clinic", name: "Demo Family Clinic", vertical: "clinic", about: "A made-up clinic for trying the system.", tagline: "Know your number before you leave home", color: "#246a73", owner: ["Sample Owner Seven", "+916000000071"],
+    items: [["Consultation", "Doctor", 60000], ["Follow-up visit", "Doctor", 30000]], faqs: [["How does the queue work?", "Take a number on our website and watch it from your phone."]] },
+  { slug: "demo-gym", name: "Demo Strong Gym", vertical: "gym", about: "A made-up gym for trying the system.", tagline: "Start with one free class", color: "#8a2432", owner: ["Sample Owner Eight", "+916000000081"],
+    items: [["Monthly plan", "Plans", 150000], ["Yearly plan", "Plans", 1200000]], faqs: [["Is there a trial?", "Yes, the first class is free. Book it on our website."]] },
+  { slug: "demo-coaching", name: "Demo Bright Coaching", vertical: "coaching", about: "A made-up coaching centre for trying the system.", tagline: "Small batches, clear answers", color: "#4a4a8c", owner: ["Sample Owner Nine", "+916000000091"],
+    items: [["Class 10 Maths", "Courses", 250000], ["Class 12 Physics", "Courses", 300000]], faqs: [["Can parents see progress?", "Yes. We send results to a parent's WhatsApp if they agree."]] },
+  { slug: "demo-lab", name: "Demo Care Lab", vertical: "lab", about: "A made-up test laboratory for trying the system.", tagline: "Samples collected at home", color: "#5b3a7a", owner: ["Sample Owner Ten", "+916000000101"],
+    items: [["Complete Blood Count", "Blood tests", 35000], ["Lipid Profile", "Blood tests", 60000], ["Blood Sugar Fasting", "Blood tests", 12000]], faqs: [["Do you collect at home?", "Yes. Book a home visit on our website."]] },
+];
+const BOOK: Record<string, Bookable[]> = {
+  "demo-salon": [["Chair with Riya", "appointment", 45, 1, 0], ["Bridal trial", "appointment", 90, 1, 50000], ["Home visit", "home_visit", 60, 1, 20000]],
+  "demo-biryani": [["Table for four", "table", 90, 4, 0]], "demo-restaurant": [["Window table", "table", 90, 2, 0], ["Family table", "table", 90, 6, 0]],
+  "demo-clinic": [["Dr Sample Sen", "queue", 10, 1, 0], ["Physiotherapy", "appointment", 30, 1, 0]], "demo-gym": [["Trial class", "trial", 60, 1, 0]],
+  "demo-coaching": [["Demo class", "trial", 60, 1, 0]], "demo-lab": [["Home sample collection", "home_visit", 30, 1, 0]],
+};
+const GROWTH: Record<string, object> = {
+  "demo-biryani": { pointsPer100: 5, minRedeem: 50, referralPoints: 100, welcomePercent: 10, winback: true, winbackPercent: 15, apologyPaise: 10000, cateringPerPlatePaise: 35000, autoPost: true },
+  "demo-salon": { pointsPer100: 2, minRedeem: 50, referralPoints: 50, welcomePercent: 10, apologyPaise: 20000 }, "demo-sweets": { welcomePercent: 5, apologyPaise: 5000 }, "demo-restaurant": { cateringPerPlatePaise: 45000 },
+};
+/** Made-up customers. Ones marked true agreed to WhatsApp messages. */
+const PEOPLE: [string, string, boolean][] = [["Sample Asha", "+917000000001", true], ["Sample Bimal", "+917000000002", true], ["Sample Chitra", "+917000000003", false]];
+
+/** Adds a client of every kind, and something to look at in every tool. Safe to run again: a client that is there already is left alone. */
+export const seedShowcase = (db: Db): Promise<number> => db.system(async (tx) => {
+  let added = 0;
+  for (const s of EXTRA) if (!(await tx.query("select 1 from tenants where slug = $1", [s.slug])).length) { await client(tx, s); added++; }
+  for (const [slug, list] of Object.entries(BOOK)) {
+    const [n] = await tx.query<{ id: string; tenantId: string }>(`select n.id, n.tenant_id as "tenantId" from nodes n join tenants t on t.id = n.tenant_id where t.slug = $1 and n.is_hq and not exists (select 1 from resources where tenant_id = t.id)`, [slug]);
+    if (n) for (const r of list) await tx.query("insert into resources (tenant_id, node_id, name, kind, minutes, seats, advance_paise) values ($1,$2,$3,$4,$5,$6,$7)", [n.tenantId, n.id, ...r]);
+  }
+  if (added) await tx.query(`update tenants set modules = modules || '{"campaigns":true,"payments":true}' where slug in ('demo-biryani','demo-salon','demo-lab','demo-gym','demo-clinic')`);
+  for (const [slug, g] of Object.entries(GROWTH)) await tx.query("update tenants set growth = $2 where slug = $1 and growth = '{}'", [slug, JSON.stringify(g)]);
+  for (const t of await tx.query<{ id: string; slug: string }>("select id, slug from tenants where slug like 'demo-%' and not exists (select 1 from source_links where tenant_id = tenants.id) order by slug")) await content(tx, t.id, t.slug);
+  return added;
+});
+
+async function client(tx: Tx, s: Extra) {
+  const hours = Object.fromEntries(DAYS.map((d) => [d, { open: "09:00", close: "21:00" }]));
+  const [t] = await tx.query<{ id: string }>("insert into tenants (slug, name, vertical, status, modules, profile, whatsapp_status, monthly_budget_paise, retainer_paise, brand) values ($1,$2,$3,'active',$4,$5,'not_connected',300000,1000000,$6) returning id",
+    [s.slug, s.name, s.vertical, JSON.stringify(VERTICAL_PRESETS[s.vertical].modules), JSON.stringify({ about: s.about, phone: s.owner[1], whatsapp: s.owner[1], address: "3 Sample Road", city: "Kolkata", hours }), JSON.stringify({ color: s.color, tagline: s.tagline })]);
+  const id = t!.id;
+  await tx.query("insert into nodes (tenant_id, code, name, is_hq, address, phone, lat, lng, delivery_radius_km, base_delivery_fee_paise, per_km_fee_paise) values ($1,'MAIN','Main outlet',true,'3 Sample Road, Kolkata',$2,22.5535,88.3525,5,2000,500)", [id, s.owner[1]]);
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [id, ...s.owner]);
+  for (const [i, [q, a]] of s.faqs.entries()) await tx.query("insert into faqs (tenant_id, question, answer, position) values ($1,$2,$3,$4)", [id, q, a, i]);
+  for (const [name, category, price, attributes] of s.items) await tx.query("insert into catalog_items (tenant_id, name, category, price_paise, attributes) values ($1,$2,$3,$4,$5)", [id, name, category, price, JSON.stringify(attributes ?? {})]);
+}
+
+async function content(tx: Tx, id: string, slug: string) {
+  const today = istDay(), people: string[] = [];
+  for (const [i, [name, phone, agreed]] of PEOPLE.entries()) {
+    const [l] = await tx.query<{ id: string }>("insert into leads_crm (tenant_id, name, phone, source, medium, stage, whatsapp_consent_at, created_at, last_interaction_at) values ($1,$2,$3,'sample',$4,$5, case when $6::boolean then now() end, now() - make_interval(days => $7), now() - make_interval(days => $7)) on conflict do nothing returning id", [id, name, phone, ["maps", "qr", "walkin"][i], ["won", "contacted", "new"][i], agreed, [45, 12, 2][i]]);
+    if (l) people.push(l.id);
+  }
+  await tx.query("insert into source_links (tenant_id, code, label, medium, target) values ($1,'counterqr','QR on the counter','qr','site'), ($1,'instabio','Instagram profile','social','club')", [id]);
+  await tx.query("insert into coupons (tenant_id, code, label, kind, value, min_order_paise, max_discount_paise, max_uses) values ($1,'SAMPLE10','Sample offer','percent',10,20000,10000,100)", [id]);
+  for (const [i, [author, rating, comment, days]] of ([["Sample Visitor One", 5, "Lovely service and quick replies.", 3], ["Sample Visitor Two", 2, "I had to wait too long.", 1]] as const).entries()) await tx.query("insert into google_reviews (tenant_id, google_id, author, rating, comment, reviewed_at) values ($1,$2,$3,$4,$5, now() - make_interval(days => $6)) on conflict do nothing", [id, `sample-${i + 1}`, author, rating, comment, days]);
+  const [hq] = await tx.query<{ id: string }>("select id from nodes where tenant_id = $1 and is_hq", [id]);
+  if (slug === "demo-biryani") for (const [i, [channel, paise]] of ([["swiggy", 64000], ["zomato", 52000], ["dine_in", 88000], ["takeaway", 31000]] as const).entries()) await tx.query("insert into pos_sales (tenant_id, node_id, provider, external_id, channel, total_paise, sold_at) values ($1,$2,'sample',$3,$4,$5, now() - interval '1 day')", [id, hq!.id, `S${i + 1}`, channel, paise]);
+  if ((slug === "demo-gym" || slug === "demo-coaching") && people.length > 1) {
+    for (const [lead, start, months] of [[people[0]!, addDays(addMonths(today, -1), 3), 1], [people[1]!, today, 12]] as [string, string, number][]) await tx.query("insert into memberships (tenant_id, lead_id, plan, price_paise, months, starts_on, expires_on) values ($1,$2,$3,150000,$4,$5,$6)", [id, lead, months === 1 ? "Monthly plan" : "Yearly plan", months, start, addDays(addMonths(start, months), -1)]);
+  }
+  if (slug === "demo-pharmacy" || slug === "demo-grocer") for (const [i, item] of (await tx.query<{ id: string }>("select id from catalog_items where tenant_id = $1 order by name", [id])).entries()) {
+    await tx.query("insert into stock_batches (tenant_id, node_id, item_id, batch, expires_on, quantity) values ($1,$2,$3,$4,$5,$6)", [id, hq!.id, item.id, `B${i + 1}A`, addDays(today, i === 0 ? 20 : 200), i === 0 ? 4 : 40]);
+    await tx.query("insert into node_inventory (tenant_id, node_id, item_id, in_stock, quantity) values ($1,$2,$3,true,$4)", [id, hq!.id, item.id, i === 0 ? 4 : 40]);
+  }
+}

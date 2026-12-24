@@ -10,7 +10,7 @@ import { HttpError, forbidden, notFound } from "./errors";
 import { IN_STOCK } from "./usage";
 
 type In<S extends z.ZodType> = z.output<S>;
-const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view"];
+const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use"];
 /** Start of a day or month on the Indian calendar, whatever the server's own time zone. */
 const ist = (unit: "day" | "month") => `(date_trunc('${unit}', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 const SUMMARY = `t.id, t.slug, t.name, t.vertical, t.status, t.custom_domain as "customDomain"`;
@@ -26,8 +26,8 @@ function setters(columns: Record<string, unknown>, from: number) {
 }
 
 export async function me(who: Principal): Promise<Me> {
-  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; modules: Me["modules"]; outlet: string | null }>("select name, modules, (select name from nodes where id = app_node()) as outlet from tenants where id = $1", [who.tenantId])))[0] : undefined;
-  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)), outletId: who.nodeId, outletName: t?.outlet ?? null };
+  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; vertical: Vertical; modules: Me["modules"]; outlet: string | null }>("select name, vertical, modules, (select name from nodes where id = app_node()) as outlet from tenants where id = $1", [who.tenantId])))[0] : undefined;
+  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, features: t ? VERTICAL_PRESETS[t.vertical].features : [], locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)), outletId: who.nodeId, outletName: t?.outlet ?? null };
 }
 
 export const setLocale = async (who: Principal, locale: string) => {
@@ -97,18 +97,18 @@ export const saveProfile = (who: Principal, id: string, v: In<typeof profileSche
 
 export const listCatalog = (who: Principal, id: string): Promise<CatalogItem[]> => as(who, async (tx) =>
   (await tx.query<Omit<CatalogItem, "pricePaise"> & { price: string }>(
-    `select c.id, c.name, c.category, c.description, c.price_paise as price, c.is_active as "isActive",
+    `select c.id, c.name, c.category, c.description, c.attributes, c.price_paise as price, c.is_active as "isActive",
        ${IN_STOCK} as "inStock"
      from catalog_items c where c.tenant_id = $1 order by c.category, c.name, c.id`, [id])).map(({ price, ...c }) => ({ ...c, pricePaise: Number(price) })));
 
 export const createItem = (who: Principal, id: string, v: In<typeof catalogItemSchema>) => as(who, async (tx) => {
-  const [c] = await tx.query<{ id: string }>("insert into catalog_items (tenant_id, name, category, description, price_paise, is_active) values ($1,$2,$3,$4,$5,$6) returning id", [id, v.name, v.category, v.description, v.pricePaise, v.isActive]);
+  const [c] = await tx.query<{ id: string }>("insert into catalog_items (tenant_id, name, category, description, price_paise, is_active, attributes) values ($1,$2,$3,$4,$5,$6,$7) returning id", [id, v.name, v.category, v.description, v.pricePaise, v.isActive, JSON.stringify(v.attributes)]);
   await audit(tx, who, id, "catalog.created", { itemId: c!.id });
   return { id: c!.id };
 });
 
 export const updateItem = (who: Principal, id: string, itemId: string, v: In<typeof updateCatalogItemSchema>) => as(who, async (tx) => {
-  const s = setters({ name: v.name, category: v.category, description: v.description, price_paise: v.pricePaise, is_active: v.isActive }, 3);
+  const s = setters({ name: v.name, category: v.category, description: v.description, price_paise: v.pricePaise, is_active: v.isActive, attributes: v.attributes && JSON.stringify(v.attributes) }, 3);
   if (!s.sql) return;
   if (!(await tx.query(`update catalog_items set ${s.sql}, updated_at = now() where tenant_id = $1 and id = $2 returning id`, [id, itemId, ...s.values])).length) throw notFound();
   await audit(tx, who, id, "catalog.updated", { itemId, ...v });
@@ -156,6 +156,7 @@ export const updateStaff = (who: Principal, id: string, userId: string, v: In<ty
 /** Turns a database refusal into a message a person can act on. */
 export function explainDbError(e: unknown): HttpError | null {
   const { code, constraint } = e as { code?: string; constraint?: string };
+  if (code === "23P01" || (code === "23505" && constraint?.includes("appointments"))) return new HttpError(409, "slot_taken", "That time has just been taken");
   if (code !== "23505") return null;
   if (constraint?.includes("slug")) return new HttpError(409, "taken", "That web address is already used by another client");
   if (constraint?.includes("domain")) return new HttpError(409, "taken", "That domain is already used by another client");

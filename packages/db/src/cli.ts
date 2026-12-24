@@ -5,6 +5,7 @@ import { normalisePhone } from "@accelsmb/core";
 import { openDb } from "./client.ts";
 import { VERIFY_SQL, migrate } from "./migrate.ts";
 import { seedSample } from "./seed.ts";
+import { seedShowcase } from "./showcase.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../..");
@@ -20,7 +21,8 @@ try {
     console.log(done.length ? `Applied: ${done.join(", ")}` : "Nothing to apply; the database is up to date.");
   } else if (command === "seed") {
     if (url && !process.argv.includes("--yes-sample-data")) throw new Error("DATABASE_URL is set. Sample data is for local use; add --yes-sample-data if you really mean it.");
-    console.log((await seedSample(db)) ? "Sample clients added." : "Skipped: there are already clients in this database.");
+    const first = await seedSample(db), more = await seedShowcase(db);
+    console.log(first || more ? `Sample clients added: ${(first ? 3 : 0) + more}.` : "Nothing to add; the sample clients are here already.");
   } else if (command === "verify") {
     const rows = await db.system((tx) => tx.query<{ name: string; result: string }>(VERIFY_SQL));
     console.table(rows);

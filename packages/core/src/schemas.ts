@@ -77,14 +77,21 @@ export const updateLeadSchema = z.object({ name: z.string().trim().max(120), sta
 export const createLeadSchema = z.object({ name: z.string().trim().min(1).max(120), phone: phoneSchema });
 export const missedCallSchema = z.object({ callId: z.string().trim().min(1).max(120), from: phoneSchema, to: phoneSchema });
 
+/** Extras an item may need: pack sizes with their own prices, days until people usually buy again, and so on. */
+export const attributesSchema = z.object({
+  options: z.array(z.object({ label: z.string().trim().min(1).max(40), pricePaise: paise })).max(8).optional(),
+  cycleDays: z.number().int().min(1).max(400).optional(), needsRx: z.boolean().optional(),
+});
+export type ItemAttributes = z.infer<typeof attributesSchema>;
 export const catalogItemSchema = z.object({
   name: z.string().trim().min(1).max(160),
   category: z.string().trim().min(1).max(80),
   description: z.string().trim().max(1000).default(""),
   pricePaise: paise,
   isActive: z.boolean().default(true),
+  attributes: attributesSchema.default({}),
 });
-export const updateCatalogItemSchema = catalogItemSchema.partial().extend({ description: z.string().trim().max(1000).optional(), isActive: z.boolean().optional() });
+export const updateCatalogItemSchema = catalogItemSchema.partial().extend({ attributes: attributesSchema.optional(), description: z.string().trim().max(1000).optional(), isActive: z.boolean().optional() });
 
 export const togglesSchema = z.object(Object.fromEntries(TOGGLES.map((t) => [t, z.boolean().optional()])) as Record<(typeof TOGGLES)[number], z.ZodOptional<z.ZodBoolean>>);
 export const createStaffSchema = z.object({
@@ -117,12 +124,12 @@ export const riderSchema = z.object({ name: z.string().trim().min(2).max(80), ph
 /** Keys of the client's own Razorpay account. They are encrypted on arrival and never shown again. */
 export const paymentKeysSchema = z.object({ keyId: z.string().trim().regex(/^rzp_(test|live)_[A-Za-z0-9]{8,40}$/, "A key id starts with rzp_test_ or rzp_live_"), keySecret: z.string().trim().min(10).max(200), webhookSecret: z.string().trim().min(10).max(200) });
 
-const basket = { items: z.array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(50) })).min(1).max(40), fulfilment: z.enum(["delivery", "pickup"]), place: z.object({ lat, lng }).nullable().default(null), outletId: z.uuid().nullable().default(null) };
+const basket = { items: z.array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(50), /** Which pack size, counted from 0. */ option: z.number().int().min(0).max(7).optional() })).min(1).max(40), coupon: z.string().trim().max(16).default(""), scheduledFor: z.iso.datetime({ offset: true }).nullable().default(null), fulfilment: z.enum(["delivery", "pickup"]), place: z.object({ lat, lng }).nullable().default(null), outletId: z.uuid().nullable().default(null) };
 export const quoteSchema = z.object(basket);
 const orderToken = z.string().regex(/^[A-Za-z0-9_-]{24}$/);
 export const placeOrderSchema = z.object({
   ...basket, name: z.string().trim().min(2, "Enter your name").max(80), phone: phoneSchema, address: z.string().trim().max(400).default(""), note: z.string().trim().max(500).default(""),
-  payment: z.enum(["prepaid", "cod"]), consent: z.boolean().default(false), key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), channel: z.enum(["pwa", "whatsapp", "voice"]).default("pwa"),
+  payment: z.enum(["prepaid", "cod"]), consent: z.boolean().default(false), prescription: z.base64().max(11_000_000, "Choose a picture under 8 MB").optional(), key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), channel: z.enum(["pwa", "whatsapp", "voice"]).default("pwa"),
   /** What the customer saw. If prices changed since, they are asked to look again. */
   expectedTotalPaise: paise,
 }).refine((o) => o.fulfilment === "pickup" || o.address.length >= 5, { message: "Enter your address", path: ["address"] });
@@ -135,6 +142,8 @@ export const riderPlaceSchema = z.object({ token: orderToken, lat, lng });
 export const riderDeliverSchema = z.object({ token: orderToken, code: z.string().regex(/^\d{4}$/).optional(), photo: z.base64().max(11_000_000).optional() }).refine((v) => v.code || v.photo, "Enter the customer's code or take a photo");
 export const voiceOrderSchema = z.object({ to: phoneSchema, from: phoneSchema, items: z.array(z.object({ name: z.string().trim().min(1).max(160), qty: z.number().int().min(1).max(50).default(1) })).min(1).max(40) });
 export const voiceMenuSchema = z.object({ to: phoneSchema });
+export const voiceStatusSchema = z.object({ to: phoneSchema, from: phoneSchema });
+export const voiceBookSchema = z.object({ to: phoneSchema, from: phoneSchema, day: z.iso.date(), time: time.nullable().default(null), with: z.string().trim().max(120).default(""), name: z.string().trim().max(80).default("") });
 
 export const requestCodeSchema = z.object({ phone: phoneSchema });
 export const verifyCodeSchema = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"), client: z.enum(["web", "mobile"]).default("web") });

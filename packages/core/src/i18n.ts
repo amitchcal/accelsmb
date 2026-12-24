@@ -1,10 +1,12 @@
 import type { MessageStatus } from "./api.ts";
 import { LOCALES, type Locale } from "./domain.ts";
+import { TOOL_TEXTS } from "./i18n-tools.ts";
 
 export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हिन्दी", bn: "বাংলা", hinglish: "Hinglish" };
 
 /** Order of each row: English, Hindi, Bengali, Hinglish. A missing translation is a type error. */
 const T = {
+  ...TOOL_TEXTS,
   signIn: ["Sign in", "साइन इन करें", "সাইন ইন করুন", "Sign in karein"],
   phone: ["Mobile number", "मोबाइल नंबर", "মোবাইল নম্বর", "Mobile number"],
   sendCode: ["Send code", "कोड भेजें", "কোড পাঠান", "Code bhejein"],
@@ -210,6 +212,14 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "code_locked") return "riderLocked";
   if (code === "order_changed") return "orderChanged";
   if (code === "window_closed") return "windowClosed";
+  if (code === "slot_taken") return "slotTaken";
+  if (code === "party_too_large") return "tooManyPeople";
+  if (code === "not_enough_points") return "fewPoints";
+  if (code === "call_not_allowed") return "noCallAllowed";
+  if (code === "prescription") return "checkRxFirst";
+  if (code?.startsWith("courier_")) return "courierFailed";
+  if (code === "not_set_up" || code === "no_online_payment") return "notSetUp";
+  if (code === "expired" || code === "unavailable" || code === "plan_ended" || code === "coupon") return "outOfDate";
   if (code === "no_consent") return "needsPhone";
   if (code === "taken" || code === "invalid") return code;
   return "failed";

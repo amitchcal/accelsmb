@@ -32,7 +32,7 @@ export const setAccepting = (who: Principal, id: string, outletId: string, accep
 const mine = (who: Principal, outletId: string) => { if (who.nodeId && who.nodeId !== outletId) throw notFound(); };
 export const outletCatalog = (who: Principal, id: string, outletId: string): Promise<CatalogItem[]> => { mine(who, outletId); return as(who, async (tx) =>
   (await tx.query<Omit<CatalogItem, "pricePaise"> & { price: string }>(
-    `select c.id, c.name, c.category, c.description, c.price_paise as price, c.is_active as "isActive", not exists (select 1 from node_inventory i where i.node_id = $2 and i.item_id = c.id and not i.in_stock) as "inStock"
+    `select c.id, c.name, c.category, c.description, c.attributes, c.price_paise as price, c.is_active as "isActive", not exists (select 1 from node_inventory i where i.node_id = $2 and i.item_id = c.id and not i.in_stock) as "inStock"
      from catalog_items c where c.tenant_id = $1 and exists (select 1 from nodes where tenant_id = $1 and id = $2) order by c.category, c.name, c.id`, [id, outletId])).map(({ price, ...c }) => ({ ...c, pricePaise: Number(price) }))); };
 export const setOutletStock = (who: Principal, id: string, outletId: string, itemId: string, inStock: boolean) => { mine(who, outletId); return as(who, async (tx) => {
   if (!(await tx.query(

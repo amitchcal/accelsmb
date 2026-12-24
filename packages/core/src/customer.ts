@@ -1,8 +1,10 @@
 import { DAYS, type Day, type Locale } from "./domain.ts";
+import { CUSTOMER_TOOL_TEXTS } from "./customer-tools.ts";
 import type { Hours } from "./schemas.ts";
 
 /** What customers read on client websites and in chats. Same order as the owner texts: English, Hindi, Bengali, Hinglish. */
 const T = {
+  ...CUSTOMER_TOOL_TEXTS,
   call: ["Call", "कॉल करें", "কল করুন", "Call karein"],
   whatsapp: ["WhatsApp", "WhatsApp", "WhatsApp", "WhatsApp"],
   directions: ["Get directions", "रास्ता देखें", "পথনির্দেশ দেখুন", "Rasta dekhein"],

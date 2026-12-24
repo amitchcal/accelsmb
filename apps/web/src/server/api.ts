@@ -1,4 +1,5 @@
 import {
+  agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
   acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
 } from "@accelsmb/core";
@@ -8,6 +9,21 @@ import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { pushToUser, subscribe } from "./push";
 import { runAudit } from "./audit";
+import * as agency from "./agency";
+import * as batches from "./batches";
+import * as bills from "./bills";
+import * as bookings from "./bookings";
+import * as campaigns from "./campaigns";
+import * as courier from "./courier";
+import * as email from "./email";
+import * as files from "./files";
+import * as google from "./google";
+import * as incoming from "./incoming";
+import * as insights from "./insights";
+import * as members from "./members";
+import * as calls from "./outcalls";
+import * as rewards from "./rewards";
+import * as sources from "./sources";
 import * as inbox from "./inbox";
 import * as orders from "./orders";
 import * as outlets from "./outlets";
@@ -27,6 +43,11 @@ function route(method: string, path: string, access: Route["access"], body: z.Zo
 const cookie = (value: string, maxAge: number) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === "production" && process.env.ACCELSMB_LOCAL !== "1" ? "; Secure" : ""}`;
 const requester = (req: Request) => (process.env.TRUSTED_IP_HEADER ? req.headers.get(process.env.TRUSTED_IP_HEADER) ?? "" : "").slice(0, 64);
 const withCookie = (data: unknown, value: string) => Response.json(data, { headers: { "set-cookie": value } });
+
+/** A whole number from the address, kept between two limits. */
+const count = (req: Request, name: string, fallback: number, max: number) => Math.min(max, Math.max(1, Math.trunc(Number(new URL(req.url).searchParams.get(name))) || fallback));
+const dayIn = (req: Request, name: string) => { const v = new URL(req.url).searchParams.get(name) ?? ""; if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new HttpError(400, "invalid", "Choose a day"); return v; };
+const uuidIn = (req: Request, name: string) => { const v = new URL(req.url).searchParams.get(name); if (v && !UUID.test(v)) throw notFound(); return v; };
 
 /** Every endpoint, with who may use it. A path with :tenant is also checked against the person's own business. */
 export const ROUTES: Route[] = [
@@ -92,6 +113,104 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/orders/:order/assign", "orders.manage", assignSchema, ({ who, params, body }) => orders.assignOrder(who, params.tenant!, params.order!, body)),
   route("GET", "/tenants/:tenant/orders/:order/photo", "orders.manage", null, ({ who, params }) => orders.deliveryPhoto(who, params.tenant!, params.order!)),
 
+  route("GET", "/tenants/:tenant/links", "campaigns.approve", null, ({ who, params }) => sources.listLinks(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/links", "broadcast.send", linkSchema, ({ who, params, body }) => sources.createLink(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/links/:link", "broadcast.send", onSchema, ({ who, params, body }) => sources.setLink(who, params.tenant!, params.link!, body.on)),
+  route("GET", "/tenants/:tenant/links/:link/qr", "campaigns.approve", null, ({ who, params }) => sources.linkQr(who, params.tenant!, params.link!)),
+  route("GET", "/tenants/:tenant/sources", "reports.view", null, ({ who, params, req }) => sources.sourceReport(who, params.tenant!, count(req, "days", 30, 366))),
+  route("GET", "/tenants/:tenant/coupons", "campaigns.approve", null, ({ who, params }) => rewards.listCoupons(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/coupons", "broadcast.send", couponSchema, ({ who, params, body }) => rewards.createCoupon(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/coupons/:coupon", "broadcast.send", onSchema, ({ who, params, body }) => rewards.setCoupon(who, params.tenant!, params.coupon!, body.on)),
+  route("GET", "/tenants/:tenant/leads/:lead/rewards", "crm.use", null, ({ who, params }) => rewards.rewardsOf(who, params.tenant!, params.lead!)),
+  route("POST", "/tenants/:tenant/leads/:lead/redeem", "crm.use", redeemSchema, ({ who, params, body }) => rewards.redeem(who, params.tenant!, params.lead!, body.points)),
+  route("POST", "/tenants/:tenant/feedback/:review/apologise", "crm.use", null, ({ who, params }) => rewards.apologise(who, params.tenant!, params.review!)),
+  route("GET", "/tenants/:tenant/campaigns", "campaigns.approve", null, ({ who, params }) => campaigns.listCampaigns(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/campaigns", "broadcast.send", campaignSchema, ({ who, params, body }) => campaigns.createCampaign(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/campaigns/audience", "broadcast.send", segmentSchema, ({ who, params, body }) => campaigns.countPeople(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/campaigns/:campaign/decide", "campaigns.approve", decideSchema, ({ who, params, body }) => campaigns.decideCampaign(who, params.tenant!, params.campaign!, body)),
+  route("POST", "/tenants/:tenant/campaigns/:campaign/cancel", "broadcast.send", null, ({ who, params }) => campaigns.cancelCampaign(who, params.tenant!, params.campaign!)),
+  route("GET", "/tenants/:tenant/requests", "support.use", null, ({ who, params }) => campaigns.listRequests(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/requests", "support.use", requestSchema, ({ who, params, body }) => campaigns.createRequest(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/requests/:request", "tenants.manage", answerRequestSchema, ({ who, params, body }) => campaigns.answerRequest(who, params.tenant!, params.request!, body)),
+  route("GET", "/tenants/:tenant/requests/:request/audio", "support.use", null, ({ who, params }) => campaigns.requestAudio(who, params.tenant!, params.request!)),
+  route("GET", "/requests", "tenants.manage", null, ({ who }) => campaigns.allRequests(who)),
+  route("GET", "/tenants/:tenant/sequences", "campaigns.approve", null, ({ who, params }) => email.listSequences(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/sequences", "broadcast.send", sequenceSchema, ({ who, params, body }) => email.createSequence(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/sequences/:sequence", "broadcast.send", onSchema, ({ who, params, body }) => email.setSequence(who, params.tenant!, params.sequence!, body.on)),
+  route("POST", "/tenants/:tenant/sequences/:sequence/people", "broadcast.send", enrolSchema, ({ who, params, body }) => email.enrol(who, params.tenant!, params.sequence!, body)),
+
+  route("GET", "/tenants/:tenant/resources", "bookings.manage", null, ({ who, params }) => bookings.listResources(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/resources", "bookings.manage", resourceSchema, ({ who, params, body }) => bookings.createResource(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/resources/:resource", "bookings.manage", resourceSchema, ({ who, params, body }) => bookings.updateResource(who, params.tenant!, params.resource!, body)),
+  route("GET", "/tenants/:tenant/resources/:resource/slots", "bookings.manage", null, ({ params, req }) => bookings.slots(params.tenant!, params.resource!, dayIn(req, "day"))),
+  route("GET", "/tenants/:tenant/appointments", "bookings.manage", null, ({ who, params, req }) => bookings.listAppointments(who, params.tenant!, dayIn(req, "from"), count(req, "days", 1, 31))),
+  route("POST", "/tenants/:tenant/appointments", "bookings.manage", bookSchema, ({ who, params, body }) => bookings.bookForCustomer(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/appointments/:appointment/move", "bookings.manage", moveAppointmentSchema, ({ who, params, body }) => bookings.moveAppointment(who, params.tenant!, params.appointment!, body)),
+  route("GET", "/tenants/:tenant/bills", "bills.manage", null, ({ who, params }) => bills.listBills(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/bills", "bills.manage", billSchema, ({ who, params, body }) => bills.createBill(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/bills/:bill/paid", "bills.manage", billPaidSchema, ({ who, params, body }) => bills.markPaid(who, params.tenant!, params.bill!, body.how)),
+  route("POST", "/tenants/:tenant/bills/:bill/cancel", "bills.manage", null, ({ who, params }) => bills.cancelBill(who, params.tenant!, params.bill!)),
+  route("GET", "/tenants/:tenant/members", "crm.use", null, ({ who, params }) => members.listMembers(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/members", "bills.manage", membershipSchema, ({ who, params, body }) => bills.startMembership(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/leads/:lead/checkin", "crm.use", null, ({ who, params }) => members.checkIn(who, params.tenant!, params.lead!)),
+  route("POST", "/tenants/:tenant/leads/:lead/progress", "crm.use", progressSchema, ({ who, params, body }) => members.addProgress(who, params.tenant!, params.lead!, body)),
+  route("PUT", "/tenants/:tenant/leads/:lead/guardian", "crm.use", guardianSchema, ({ who, params, body }) => members.setGuardian(who, params.tenant!, params.lead!, body.phone)),
+  route("PUT", "/tenants/:tenant/leads/:lead/consent", "crm.use", consentSchema, ({ who, params, body }) => members.setConsent(who, params.tenant!, params.lead!, body as never)),
+  route("GET", "/tenants/:tenant/leads/:lead/extras", "crm.use", null, ({ who, params }) => members.leadExtras(who, params.tenant!, params.lead!)),
+  route("POST", "/tenants/:tenant/leads/:lead/report", "crm.use", reportFileSchema, ({ who, params, body }) => files.sendReport(who, params.tenant!, params.lead!, body.data)),
+  route("GET", "/tenants/:tenant/outlets/:outlet/batches", "stock.toggle", null, ({ who, params }) => batches.stockLevels(who, params.tenant!, params.outlet!)),
+  route("POST", "/tenants/:tenant/batches", "stock.toggle", batchSchema, ({ who, params, body }) => batches.addBatch(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/batches/:batch", "stock.toggle", recountSchema, ({ who, params, body }) => batches.countBatch(who, params.tenant!, params.batch!, body.quantity)),
+  route("GET", "/tenants/:tenant/files", "crm.use", null, ({ who, params }) => files.listFiles(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/files/:file", "crm.use", null, ({ who, params }) => files.showFile(who, params.tenant!, params.file!)),
+  route("POST", "/tenants/:tenant/files/:file/review", "crm.use", reviewFileSchema, ({ who, params, body }) => files.reviewFile(who, params.tenant!, params.file!, body)),
+
+  route("GET", "/tenants/:tenant/google", "google.use", null, ({ who, params }) => google.googleView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/google/connect", "google.use", null, async ({ who, params }) => google.connectUrl(who, params.tenant!)),
+  route("GET", "/google/callback", "google.use", null, ({ who, req }) => google.googleCallback(who, req)),
+  route("GET", "/tenants/:tenant/google/places", "google.use", null, ({ who, params }) => google.listPlaces(who, params.tenant!)),
+  route("PUT", "/tenants/:tenant/google/place", "google.use", googlePlaceSchema, ({ who, params, body }) => google.setPlace(who, params.tenant!, body.location)),
+  route("POST", "/tenants/:tenant/google/reviews/:review/reply", "google.use", googleReplySchema, ({ who, params, body }) => google.sendReply(who, params.tenant!, params.review!, body.reply)),
+  route("POST", "/tenants/:tenant/google/posts", "google.use", googlePostSchema, ({ who, params, body }) => google.createPost(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/google/posts/:post/publish", "google.use", publishPostSchema, ({ who, params, body }) => google.publishPost(who, params.tenant!, params.post!, body.summary)),
+  route("POST", "/tenants/:tenant/google/hours", "google.use", null, ({ who, params }) => google.pushHours(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/connections", "tenants.manage", null, ({ who, params }) => incoming.listConnections(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/connections", "tenants.manage", connectionSchema, ({ who, params, body }) => incoming.saveConnection(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/reports", "reports.view", null, ({ who, params }) => insights.listReports(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/outlet-board", "reports.view", null, ({ who, params, req }) => insights.outletBoard(who, params.tenant!, count(req, "days", 30, 366))),
+  route("GET", "/tenants/:tenant/staff-day", "staffday.use", null, ({ who, params, req }) => insights.staffDay(who, params.tenant!, uuidIn(req, "outlet"))),
+  route("POST", "/tenants/:tenant/clock", "staffday.use", onSchema, ({ who, params, body }) => insights.clock(who, params.tenant!, body.on)),
+  route("POST", "/tenants/:tenant/cash-close", "staffday.use", cashSchema, ({ who, params, body }) => insights.closeDay(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/call-requests", "crm.use", null, ({ who, params }) => calls.listCalls(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/call-requests", "crm.use", callRequestSchema, ({ who, params, body }) => calls.requestCall(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/orders/:order/courier", "orders.manage", null, ({ who, params }) => courier.bookCourier(who, params.tenant!, params.order!)),
+  route("GET", "/tenants/:tenant/growth", "tenants.manage", null, ({ who, params }) => agency.getGrowth(who, params.tenant!)),
+  route("PUT", "/tenants/:tenant/growth", "tenants.manage", growthSchema, ({ who, params, body }) => agency.saveGrowth(who, params.tenant!, body)),
+  route("GET", "/economics", "tenants.manage", null, ({ who }) => insights.economics(who)),
+  route("PUT", "/agency", "tenants.manage", agencySchema, ({ who, body }) => agency.saveAgency(who, body)),
+  route("GET", "/prospects", "tenants.manage", null, ({ who }) => agency.listProspects(who)),
+  route("GET", "/prospects/export", "tenants.manage", null, ({ who }) => agency.exportProspects(who)),
+  route("POST", "/prospects", "tenants.manage", prospectSchema, ({ who, body }) => agency.addProspect(who, body)),
+  route("POST", "/prospects/import", "tenants.manage", prospectCsvSchema, ({ who, body }) => agency.importProspects(who, body.csv)),
+  route("POST", "/prospects/search", "tenants.manage", prospectSearchSchema, ({ who, body }) => agency.findBusinesses(who, body.query)),
+  route("PATCH", "/prospects/:prospect", "tenants.manage", updateProspectSchema, ({ who, params, body }) => agency.updateProspect(who, params.prospect!, body)),
+
+  route("POST", "/site/:site/lead", "public", incomingLeadSchema, ({ params, body, req }) => incoming.formLead(params.site!, body, sources.sourceOf(req))),
+  route("POST", "/site/:site/club", "public", clubSchema, ({ params, body, req }) => rewards.joinClub(params.site!, body, sources.sourceOf(req))),
+  route("POST", "/site/:site/slots", "public", slotsSchema, ({ params, body }) => bookings.slots(params.site!, body.resourceId, body.day)),
+  route("POST", "/site/:site/book", "public", bookSchema, ({ params, body, req }) => bookings.book(params.site!, body, "web", sources.sourceOf(req))),
+  route("POST", "/site/:site/booking", "public", tokenSchema, ({ params, body }) => bookings.viewBooking(params.site!, body.token)),
+  route("POST", "/site/:site/booking/cancel", "public", tokenSchema, ({ params, body }) => bookings.cancelBooking(params.site!, body.token)),
+  route("POST", "/site/:site/enquiry", "public", enquirySchema, ({ params, body, req }) => bills.enquire(params.site!, body, "web", sources.sourceOf(req))),
+  route("POST", "/site/:site/bill", "public", tokenSchema, ({ params, body }) => bills.viewBill(params.site!, body.token)),
+  route("POST", "/site/:site/bill/answer", "public", billAnswerSchema, ({ params, body }) => bills.answerBill(params.site!, body.token, body.accept)),
+  route("POST", "/site/:site/bill/pay", "public", tokenSchema, ({ params, body }) => bills.payBill(params.site!, body.token)),
+  route("POST", "/site/:site/bill/paid", "public", paidSchema, ({ params, body }) => bills.billPaid(params.site!, body.token, body.orderId, body.paymentId, body.signature)),
+  route("POST", "/site/:site/bill/practice-pay", "public", tokenSchema, ({ params, body }) => bills.practicePayBill(params.site!, body.token)),
+  route("POST", "/site/:site/files", "public", uploadSchema, ({ params, body, req }) => files.upload(params.site!, body, sources.sourceOf(req))),
+  route("POST", "/site/:site/report", "public", openReportSchema, ({ params, body }) => files.openReport(params.site!, body.token, body.digits)),
+  route("POST", "/unsubscribe", "public", tokenSchema, ({ body }) => email.unsubscribe(body.token)),
+
   // Open to website visitors. Each checks that the client's site is live and limits how often it can be used.
   route("GET", "/media/:media", "public", null, ({ params }) => site.mediaFile(params.media!)),
   route("POST", "/site/:site/chat/sync", "public", chatSyncSchema, ({ params, body }) => site.visitorChat(params.site!, body.visitor)),
@@ -100,7 +219,7 @@ export const ROUTES: Route[] = [
   route("POST", "/site/:site/rate", "public", rateSchema, ({ params, body }) => site.rate(params.site!, body)),
 
   route("POST", "/site/:site/quote", "public", quoteSchema, ({ params, body }) => orders.quote(params.site!, body)),
-  route("POST", "/site/:site/orders", "public", placeOrderSchema, ({ params, body }) => orders.placeOrder(params.site!, body)),
+  route("POST", "/site/:site/orders", "public", placeOrderSchema, ({ params, body, req }) => orders.placeOrder(params.site!, body, sources.sourceOf(req))),
   route("POST", "/site/:site/orders/track", "public", orderTokenSchema, ({ params, body }) => orders.track(params.site!, body.token)),
   route("POST", "/site/:site/orders/pay", "public", orderTokenSchema, ({ params, body }) => orders.payAgain(params.site!, body.token)),
   route("POST", "/site/:site/orders/paid", "public", paidSchema, ({ params, body }) => orders.orderPaid(params.site!, body.token, body.orderId, body.paymentId, body.signature)),
@@ -121,6 +240,14 @@ export const ROUTES: Route[] = [
   route("POST", "/webhooks/voice/menu", "public", null, ({ req }) => hooks.voiceMenu(req)),
   route("POST", "/webhooks/voice/order", "public", null, ({ req }) => hooks.voiceOrder(req)),
   route("POST", "/webhooks/razorpay/:site", "public", null, ({ req, params }) => razorpayEvent(req, params.site!)),
+  route("POST", "/webhooks/voice/status", "public", null, ({ req }) => hooks.voiceStatus(req)),
+  route("POST", "/webhooks/voice/book", "public", null, ({ req }) => hooks.voiceBook(req)),
+  route("GET", "/webhooks/meta", "public", null, async ({ req }) => hooks.whatsappVerify(req)),
+  route("POST", "/webhooks/meta", "public", null, ({ req }) => incoming.metaEvents(req)),
+  route("POST", "/webhooks/leads/email", "public", null, ({ req }) => incoming.portalEmail(req)),
+  route("POST", "/webhooks/resend", "public", null, ({ req }) => email.resendEvent(req)),
+  route("POST", "/webhooks/borzo/:site", "public", null, ({ req, params }) => courier.borzoEvent(req, params.site!)),
+  route("POST", "/webhooks/till/:site", "public", null, ({ req, params }) => insights.tillSales(req, params.site!)),
   route("POST", "/jobs/run", "public", null, ({ req }) => hooks.jobsNow(req)),
 ];
 

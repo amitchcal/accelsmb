@@ -13,7 +13,7 @@ export type OrderActor = "system" | "staff" | "customer" | "rider";
 type Rule = Partial<Record<OrderStatus, OrderActor[]>>;
 const NEXT: Record<OrderStatus, Rule> = {
   PLACED: { RX_VERIFICATION: ["system"], COD_CONFIRM: ["system"], ACKNOWLEDGED: ["system"], CANCELLED: ["system", "customer", "staff"] },
-  RX_VERIFICATION: { ACKNOWLEDGED: ["staff"], REJECTED: ["staff"], CANCELLED: ["system", "customer", "staff"] },
+  RX_VERIFICATION: { ACKNOWLEDGED: ["staff"], COD_CONFIRM: ["staff"], REJECTED: ["staff"], CANCELLED: ["system", "customer", "staff"] },
   COD_CONFIRM: { ACKNOWLEDGED: ["customer", "staff"], REJECTED: ["staff"], CANCELLED: ["system", "customer", "staff"] },
   ACKNOWLEDGED: { ACCEPTED: ["staff"], REJECTED: ["staff"], CANCELLED: ["customer", "staff"] },
   ACCEPTED: { PACKING: ["staff"], CANCELLED: ["staff"] },

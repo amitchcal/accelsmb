@@ -1,30 +1,31 @@
-import type { LeadStage, Locale, ModuleFlags, Role, TenantStatus, Vertical } from "./domain.ts";
+import type { Feature, LeadStage, Locale, ModuleFlags, Role, TenantStatus, Vertical } from "./domain.ts";
 import type { QuotaLevel } from "./metering.ts";
 import type { Capability, Toggles } from "./rbac.ts";
 import type { Zone } from "./geofence.ts";
 import type { Fulfilment, OrderStatus } from "./order-machine.ts";
-import type { Brand, BusinessProfile, OrderingSettings } from "./schemas.ts";
+import { growthCalls } from "./growth-api.ts";
+import type { Brand, BusinessProfile, ItemAttributes, OrderingSettings } from "./schemas.ts";
 
-export interface Me { userId: string; name: string; phone: string; role: Role; tenantId: string | null; tenantName: string | null; modules: ModuleFlags | null; locale: Locale; capabilities: Capability[]; outletId: string | null; outletName: string | null }
+export interface Me { userId: string; name: string; phone: string; role: Role; tenantId: string | null; tenantName: string | null; modules: ModuleFlags | null; features: Feature[]; locale: Locale; capabilities: Capability[]; outletId: string | null; outletName: string | null }
 export interface TenantSummary { id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; customDomain: string | null }
 export interface TenantDetail extends TenantSummary { defaultLocale: Locale; modules: ModuleFlags; profile: BusinessProfile; monthlyBudgetPaise: number; retainerPaise: number; brand: Brand; whatsappPhoneNumberId: string | null; voiceAgentId: string | null; voiceNumber: string | null }
 export interface TenantHealth extends TenantSummary {
   whatsapp: "connected" | "not_connected" | "error"; lastWebhookAt: string | null; failedWebhooks24h: number;
   leadsToday: number; leads7d: number; spentPaise: number; budgetPaise: number; quotaPercent: number; quotaLevel: QuotaLevel;
 }
-export interface CatalogItem { id: string; name: string; category: string; description: string; pricePaise: number; isActive: boolean; inStock: boolean }
+export interface CatalogItem { id: string; name: string; category: string; description: string; pricePaise: number; isActive: boolean; inStock: boolean; attributes: ItemAttributes }
 export interface StaffMember { id: string; name: string; phone: string; role: Role; toggles: Toggles; isActive: boolean; getsBrief: boolean; outletId: string | null }
 export interface AppHome { tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; brief: { day: string; data: BriefData } | null }
 
 export type MessageStatus = "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "test";
-export interface ChatSummary { id: string; channel: "whatsapp" | "web"; name: string; phone: string | null; leadId: string | null; mode: "ai" | "human"; needsHuman: boolean; summary: string; unread: number; lastMessageAt: string; preview: string }
-export interface ChatMessage { id: string; author: "customer" | "ai" | "staff" | "system"; kind: "text" | "audio" | "template" | "other"; body: string; status: MessageStatus; error: string | null; createdAt: string }
+export interface ChatSummary { id: string; channel: "whatsapp" | "web" | "instagram"; name: string; phone: string | null; leadId: string | null; mode: "ai" | "human"; needsHuman: boolean; summary: string; unread: number; lastMessageAt: string; preview: string }
+export interface ChatMessage { id: string; author: "customer" | "ai" | "staff" | "system"; kind: "text" | "audio" | "template" | "image" | "document" | "other"; body: string; status: MessageStatus; error: string | null; createdAt: string; /** A picture or document kept privately. */ fileId?: string | null }
 /** `canReply` is false on WhatsApp once 24 hours have passed since the customer last wrote. */
 export interface Chat extends ChatSummary { messages: ChatMessage[]; canReply: boolean }
 export interface Lead { id: string; name: string; phone: string | null; source: string; stage: LeadStage; optedOut: boolean; createdAt: string; lastInteractionAt: string }
 export interface CallRecord { id: string; direction: "inbound" | "outbound"; outcome: "answered" | "missed"; summary: string; transcript: string; durationSeconds: number; recovered: boolean; createdAt: string }
 export interface LeadDetail extends Lead { notes: string; chats: ChatSummary[]; calls: CallRecord[]; orders: { id: string; orderNumber: number; status: string; totalPaise: number; createdAt: string }[]; followups: { step: number; dueAt: string; status: "scheduled" | "sent" | "cancelled" }[]; reviews: { id: string; rating: number | null; comment: string; ticket: "open" | "closed" | null; createdAt: string }[] }
-export interface Feedback { id: string; rating: number; comment: string; ticket: "open" | "closed" | null; ratedAt: string; leadId: string | null; name: string; phone: string | null }
+export interface Feedback { id: string; rating: number; comment: string; ticket: "open" | "closed" | null; ratedAt: string; leadId: string | null; name: string; phone: string | null; outletName: string | null; orderId: string | null; escalated: boolean; apologyCode: string | null }
 export interface BriefData { leads: number; chats: number; calls: number; missedCalls: number; recovered: number; orders: number; salesPaise: number; reviews: number; averageRating: number | null; waiting: number; tickets: number }
 export interface Faq { question: string; answer: string }
 export interface MediaItem { id: string; kind: "hero" | "gallery"; alt: string; width: number; height: number }
@@ -35,21 +36,21 @@ export interface VisitorChat { messages: ChatMessage[]; mode: "ai" | "human"; ne
 
 export interface Outlet { id: string; code: string; name: string; isHq: boolean; isActive: boolean; accepting: boolean; address: string; phone: string | null; lat: number | null; lng: number | null; radiusKm: number | null; zone: Zone | null; baseFeePaise: number; perKmFeePaise: number }
 export interface Rider { id: string; name: string; phone: string; outletId: string | null; isActive: boolean }
-export interface OrderLine { id: string; name: string; qty: number; pricePaise: number }
+export interface OrderLine { id: string; name: string; qty: number; pricePaise: number; /** Which pack size, for items sold in several. */ option?: number }
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
-export interface OrderSummary { id: string; number: number; status: OrderStatus; version: number; fulfilment: Fulfilment; channel: "pwa" | "whatsapp" | "voice" | "pos"; outletId: string; outletName: string; name: string; items: OrderLine[]; totalPaise: number; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: "due" | "done" | "failed" | null; createdAt: string; etaAt: string | null }
+export interface OrderSummary { id: string; number: number; status: OrderStatus; version: number; fulfilment: Fulfilment; channel: "pwa" | "whatsapp" | "voice" | "pos"; outletId: string; outletName: string; name: string; items: OrderLine[]; totalPaise: number; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: "due" | "done" | "failed" | null; createdAt: string; etaAt: string | null; scheduledFor: string | null }
 export interface OrderDetail extends OrderSummary {
-  phone: string; address: string; place: { lat: number; lng: number } | null; note: string; reason: string | null; subtotalPaise: number; feePaise: number; leadId: string | null;
+  phone: string; address: string; place: { lat: number; lng: number } | null; note: string; reason: string | null; subtotalPaise: number; feePaise: number; discountPaise: number; leadId: string | null; fileId: string | null; canCourier: boolean;
   events: { status: string; by: string; at: string }[];
   delivery: { rider: string; phone: string | null; status: "assigned" | "started" | "delivered" | "cancelled"; link: string | null; trackingUrl: string | null; place: { lat: number; lng: number } | null; placeAt: string | null; hasPhoto: boolean } | null;
 }
 /** Why a basket cannot be ordered as it stands. */
-export type QuoteProblem = "closed" | "too_far" | "no_outlet" | "unavailable" | "minimum";
-export interface Quote { problem: QuoteProblem | null; outlet: { id: string; name: string; address: string; phone: string | null } | null; lines: OrderLine[]; unavailable: string[]; subtotalPaise: number; feePaise: number; totalPaise: number; minutes: number; minOrderPaise: number; cod: boolean; prepaid: boolean }
+export type QuoteProblem = "closed" | "too_far" | "no_outlet" | "unavailable" | "minimum" | "time";
+export interface Quote { problem: QuoteProblem | null; outlet: { id: string; name: string; address: string; phone: string | null } | null; lines: OrderLine[]; unavailable: string[]; subtotalPaise: number; feePaise: number; discountPaise: number; /** null when no code was entered */ couponOk: boolean | null; needsRx: boolean; totalPaise: number; minutes: number; minOrderPaise: number; cod: boolean; prepaid: boolean }
 /** What the browser needs to open the payment window. "practice" exists only on a developer's computer. */
 export type PayWith = { provider: "razorpay"; keyId: string; orderId: string; amountPaise: number } | { provider: "practice"; amountPaise: number };
 /** What the customer sees on their own order page. */
-export interface TrackedOrder { number: number; status: OrderStatus; fulfilment: Fulfilment; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: OrderSummary["refund"]; lines: OrderLine[]; subtotalPaise: number; feePaise: number; totalPaise: number; createdAt: string; etaAt: string | null; reason: string | null; outlet: { name: string; address: string; phone: string | null; place: { lat: number; lng: number } | null }; address: string; place: { lat: number; lng: number } | null; canCancel: boolean; rider: { name: string; phone: string | null; code: string | null; place: { lat: number; lng: number } | null; trackingUrl: string | null } | null }
+export interface TrackedOrder { number: number; status: OrderStatus; fulfilment: Fulfilment; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: OrderSummary["refund"]; lines: OrderLine[]; subtotalPaise: number; feePaise: number; discountPaise: number; totalPaise: number; createdAt: string; etaAt: string | null; scheduledFor: string | null; reason: string | null; outlet: { name: string; address: string; phone: string | null; place: { lat: number; lng: number } | null }; address: string; place: { lat: number; lng: number } | null; canCancel: boolean; rider: { name: string; phone: string | null; code: string | null; place: { lat: number; lng: number } | null; trackingUrl: string | null } | null }
 export interface RiderJob { business: string; locale: Locale; number: number; status: "assigned" | "started" | "delivered" | "cancelled"; name: string; phone: string; address: string; place: { lat: number; lng: number } | null; note: string; items: { name: string; qty: number }[]; collectPaise: number; outlet: { name: string; address: string; phone: string | null } }
 
 export class ApiError extends Error {
@@ -143,6 +144,7 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     riderPlace: (token: string, lat: number, lng: number) => call<{ ok: true }>("POST", "/rider/place", { token, lat, lng }),
     riderDeliver: (input: { token: string; code?: string; photo?: string }) => call<RiderJob>("POST", "/rider/deliver", input),
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
+    ...growthCalls(call),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),
   };
 }

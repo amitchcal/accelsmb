@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { migrate, openDb, seedSample, type Db } from "@accelsmb/db";
+import { migrate, openDb, seedSample, seedShowcase, type Db } from "@accelsmb/db";
 
 const holder = globalThis as unknown as { __accelsmbDb?: Promise<Db> };
 
@@ -10,7 +10,7 @@ async function open(): Promise<Db> {
   const root = join(process.cwd(), "../..");
   const db = await openDb({ dir: process.env.ACCELSMB_DATA_DIR || join(root, ".data/pg") });
   await migrate(db, join(root, "packages/db/migrations"));
-  await seedSample(db);
+  if (await seedSample(db)) await seedShowcase(db);
   return db;
 }
 

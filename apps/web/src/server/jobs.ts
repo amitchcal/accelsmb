@@ -1,11 +1,18 @@
 import { randomBytes } from "node:crypto";
-import { formatPaise, renderTemplate, templateLocale, type BriefData, type Locale, type TemplateName } from "@accelsmb/core";
+import { formatPaise, istDay, istTime, renderTemplate, templateLocale, type BriefData, type Locale, type TemplateName } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import { alertBusiness } from "./alerts";
+import { dropUnpaid } from "./bookings";
+import { sendCampaigns } from "./campaigns";
 import { addTemplate, answer, deliver } from "./chat";
 import { getDb } from "./db";
+import { runStep, sendEmail } from "./email";
+import { syncGoogle } from "./google";
+import { alertAgency, quotaAlerts, writeReports } from "./insights";
 import { isLocal } from "./llm";
+import { dueNudges, planNudges, sendNudge } from "./nudges";
 import { moveIn, publish } from "./order-moves";
+import { dueCalls, makeCall } from "./outcalls";
 import { checkPayment, refundDue } from "./payments";
 import { siteUrl } from "./site-url";
 import { bot } from "./usage";
@@ -14,11 +21,11 @@ import { sendWhatsApp } from "./whatsapp";
 const FOLLOWUP: TemplateName[] = ["accelsmb_followup_1", "accelsmb_followup_2", "accelsmb_followup_3"];
 
 /** Asks one happy or unhappy customer alike. At most once in 90 days, and only people who agreed to WhatsApp messages. */
-export async function planReview(tx: Tx, tenantId: string, leadId: string): Promise<boolean> {
+export async function planReview(tx: Tx, tenantId: string, leadId: string, order?: { id: string; outletId: string }): Promise<boolean> {
   return (await tx.query(
-    `insert into reviews (tenant_id, lead_id, token, due_at) select l.tenant_id, l.id, $3, now() + interval '2 hours' from leads_crm l join tenants t on t.id = l.tenant_id
+    `insert into reviews (tenant_id, lead_id, token, due_at, order_id, node_id) select l.tenant_id, l.id, $3, now() + interval '2 hours', $4, $5 from leads_crm l join tenants t on t.id = l.tenant_id
      where l.tenant_id = $1 and l.id = $2 and l.phone is not null and l.whatsapp_consent_at is not null and not l.opted_out and t.modules->>'reviews' = 'true'
-       and not exists (select 1 from reviews r where r.lead_id = l.id and r.created_at > now() - interval '90 days') returning id`, [tenantId, leadId, randomBytes(18).toString("base64url")])).length > 0;
+       and not exists (select 1 from reviews r where r.lead_id = l.id and r.created_at > now() - interval '90 days') returning id`, [tenantId, leadId, randomBytes(18).toString("base64url"), order?.id ?? null, order?.outletId ?? null])).length > 0;
 }
 
 export const briefData = async (tx: Tx, tenantId: string): Promise<BriefData> => {
@@ -43,7 +50,7 @@ const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d
 /** Work that happens on time rather than on a click. Safe to run as often as you like, and from two places at once. */
 export async function runJobs(now = new Date()): Promise<Record<string, number>> {
   const db = await getDb();
-  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0 };
+  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0, nudges: 0, planned: 0, campaigns: 0, steps: 0, emails: 0, calls: 0, reports: 0, quota: 0, google: 0, unpaid: 0, complaints: 0, stock: 0 };
   const each = async <T extends { tenantId: string }>(rows: T[], count: keyof typeof done, work: (r: T) => Promise<unknown>) => {
     for (const r of rows) try { if ((await work(r)) !== false) done[count]++; } catch (e) { console.error(`Job ${count} failed`, e); }
   };
@@ -83,8 +90,8 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
   });
 
   // Ordering. First ask Razorpay about open payments, so a paid order is never treated as abandoned.
-  await each(await list(`select x.provider_order_id as id, x.tenant_id as "tenantId" from payments x ${live} join orders o on o.id = x.order_id where x.status = 'created' and x.provider = 'razorpay' and x.created_at between now() - interval '2 days' and now() - interval '2 minutes' and (o.status = 'PLACED' or o.updated_at > now() - interval '1 hour') limit 100`), "payments", (r) => checkPayment(r.tenantId, r.id));
-  await each(await list(`select x.id, x.tenant_id as "tenantId" from orders x ${live} where x.status in ('PLACED','COD_CONFIRM') and x.created_at < $1::timestamptz - interval '30 minutes' limit 200`, [now.toISOString()]), "expired", (r) => db.as(bot(r.tenantId), (tx) => moveIn(tx, r.tenantId, r.id, "CANCELLED", "system", { reason: "Not paid or confirmed within 30 minutes" })));
+  await each(await list(`select x.provider_order_id as id, x.tenant_id as "tenantId" from payments x ${live} left join orders o on o.id = x.order_id left join bills b on b.id = x.bill_id where x.status = 'created' and x.provider = 'razorpay' and x.created_at between now() - interval '2 days' and now() - interval '2 minutes' and (o.status = 'PLACED' or o.updated_at > now() - interval '1 hour' or b.status = 'sent' or b.updated_at > now() - interval '1 hour') limit 100`), "payments", (r) => checkPayment(r.tenantId, r.id));
+  await each(await list(`select x.id, x.tenant_id as "tenantId" from orders x ${live} where x.status in ('PLACED','COD_CONFIRM') and x.created_at < $1::timestamptz - interval '30 minutes' and (not x.needs_rx or x.updated_at < $1::timestamptz - interval '30 minutes') limit 200`, [now.toISOString()]), "expired", (r) => db.as(bot(r.tenantId), (tx) => moveIn(tx, r.tenantId, r.id, "CANCELLED", "system", { reason: "Not paid or confirmed within 30 minutes" })));
   await each(await list(`select distinct x.order_id as id, x.tenant_id as "tenantId" from order_events x ${live} where x.published_at is null limit 200`), "news", (r) => publish(r.tenantId, r.id));
   // An order nobody has accepted alerts the outlet again every 3 minutes, for an hour.
   for (const o of await db.system((tx) => tx.query<{ id: string; tenantId: string; outletId: string; number: string }>(
@@ -93,6 +100,7 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
   }
   await each(await list(`select distinct x.tenant_id as id, x.tenant_id as "tenantId" from payments x ${live} where x.status = 'refund_due' or (x.status = 'refunding' and x.refund_id is null and x.updated_at < now() - interval '10 minutes')`), "refunds", (r) => refundDue(r.tenantId));
 
+  await growth(now, done, each, list, live);
   const ist = new Date(now.getTime() + 330 * 60_000), today = ist.toISOString().slice(0, 10);
   if (ist.getUTCHours() >= 21) await each(await list(`select t.id, t.id as "tenantId" from tenants t where t.status <> 'suspended' and not exists (select 1 from daily_briefs b where b.tenant_id = t.id and b.day = $1)`, [today]), "briefs", async ({ tenantId }) => {
     const b = await db.as(bot(tenantId), async (tx) => {
@@ -111,4 +119,36 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
     }
   });
   return done;
+}
+
+type Done = Record<"nudges" | "planned" | "campaigns" | "steps" | "emails" | "calls" | "reports" | "quota" | "google" | "unpaid" | "complaints" | "stock", number>;
+type Job = { id: string; tenantId: string };
+/** Reminders, campaigns, reports and the rest. Each part looks after itself, so one that fails never holds up the others. */
+async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Done, work: (r: Job) => Promise<unknown>) => Promise<void>, list: (sql: string, params?: unknown[]) => Promise<Job[]>, live: string) {
+  const db = await getDb(), part = async (name: string, work: () => Promise<unknown>) => { try { await work(); } catch (e) { console.error(`Job ${name} failed`, e); } };
+  const hour = Number(istTime(now).slice(0, 2)), clients = () => list("select id, id as \"tenantId\" from tenants where status <> 'suspended' order by id");
+
+  // A time held for an advance is freed after 20 minutes. Payments were checked just before, so a paid one is never dropped.
+  await part("unpaid", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from appointments x ${live} where x.status = 'awaiting_payment' and x.created_at < $1::timestamptz - interval '20 minutes' limit 200`, [now.toISOString()]), "unpaid", (r) => dropUnpaid(r.tenantId, r.id)));
+  // Batches that expired overnight stop being sold.
+  await part("stock", async () => each(await list(`select distinct x.item_id as id, x.tenant_id as "tenantId" from stock_batches x ${live} join node_inventory i on i.node_id = x.node_id and i.item_id = x.item_id where x.quantity > 0 and x.expires_on < $1::date and i.quantity > (select coalesce(sum(b.quantity), 0) from stock_batches b where b.node_id = x.node_id and b.item_id = x.item_id and (b.expires_on is null or b.expires_on >= $1::date)) limit 500`, [istDay(now)]), "stock", async (r) => {
+    const { recount } = await import("./batches");
+    await db.as(bot(r.tenantId), async (tx) => { for (const n of await tx.query<{ id: string }>("select distinct node_id as id from stock_batches where tenant_id = $1 and item_id = $2", [r.tenantId, r.id])) await recount(tx, r.tenantId, n.id, r.id); });
+  }));
+  if (hour >= 9) await part("planned", async () => { for (const c of await clients()) await part("planned", async () => { done.planned += await planNudges(c.tenantId, now); }); });
+  await part("nudges", async () => each(await dueNudges(now), "nudges", (r) => sendNudge(r.tenantId, r.id, now)));
+  await part("campaigns", async () => { done.campaigns += await sendCampaigns(now); });
+  await part("steps", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from sequence_enrolments x ${live} where x.status = 'active' and x.next_at <= $1 order by x.next_at limit 200`, [now.toISOString()]), "steps", (r) => runStep(r.tenantId, r.id, now)));
+  await part("emails", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from emails x ${live} where x.status = 'queued' order by x.created_at limit 100`), "emails", (r) => sendEmail(r.tenantId, r.id)));
+  await part("calls", async () => each(await dueCalls(now), "calls", (r) => makeCall(r.tenantId, r.id, now)));
+  if (hour >= 9) await part("reports", async () => { for (const c of await clients()) await part("reports", async () => { done.reports += await writeReports(c.tenantId, now); }); });
+  await part("quota", async () => { for (const q of await quotaAlerts()) { done.quota++; await alertAgency(q.level === "hard" ? `${q.name}: monthly budget is used up` : `${q.name}: 80% of the monthly budget is used`, "", `/admin/tenants/${q.tenantId}`); } });
+  // A complaint nobody closed in four hours goes to head office once more, and to the agency (FC-10).
+  await part("complaints", async () => {
+    for (const r of await db.system((tx) => tx.query<{ tenantId: string; name: string; comment: string }>(
+      `update reviews x set escalated_at = $1 from tenants t where t.id = x.tenant_id and t.status <> 'suspended' and x.ticket = 'open' and x.escalated_at is null and x.rated_at < $1::timestamptz - interval '4 hours' returning x.tenant_id as "tenantId", t.name, x.comment`, [now.toISOString()]))) {
+      done.complaints++; await alertBusiness(r.tenantId, "alertTicketLate", r.comment, "/app/feedback"); await alertAgency(`${r.name}: a complaint is still open`, r.comment.slice(0, 160), "/admin");
+    }
+  });
+  await part("google", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from connections x ${live} where x.provider = 'google' and x.external_id is not null and (x.last_sync_at is null or x.last_sync_at < $1::timestamptz - interval '6 hours') limit 50`, [now.toISOString()]), "google", (r) => syncGoogle(r.tenantId)));
 }
