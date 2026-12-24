@@ -13,3 +13,23 @@
 **Website and app.** Both talk to the same server, so a stock change in one appears in the other the next time that screen loads.
 
 **Local and live.** On your computer the system uses a small built-in PostgreSQL and prints codes in the terminal. Live use needs a hosted PostgreSQL and WhatsApp sign-in; without them the live server refuses to work instead of falling back to the local shortcuts.
+
+**Client websites.** Each client gets a website built from their profile, prices, questions and photos. Change a price and the site, the chatbot and the voice instructions all use the new one. The page also carries the hidden labels that search engines and AI assistants read.
+
+**Website audit.** It checks a client's site against the finding list in your `seo-geo-aeo` project. 40 of the 71 checks run automatically; the rest are listed as not done. The scores describe how the page is built, not its position on Google.
+
+**The chatbot.** It answers only from what is stored for that client. When it is unsure, or the customer wants a person, it says the team will reply, writes a two-line summary and alerts the staff. Voice notes on WhatsApp are written down first and then answered as text; spoken replies are not built.
+
+**Taking over.** "Take over chat" silences the AI for that chat at once, even if it is halfway through a reply. "Give back to AI" switches it on again. WhatsApp allows free replies only within 24 hours of the customer's last message.
+
+**Calls.** The Bolna voice agent reports each finished call, which is saved with the customer. A missed caller gets a WhatsApp message straight away. Copy the voice instructions from the client's page into Bolna, again after each price change.
+
+**Follow-ups.** A customer who wrote on WhatsApp, or ticked the box on the website, gets a message on days 1, 3 and 7, between 10 am and 7 pm. Any reply, booking, sale or STOP ends them.
+
+**Reviews.** Two hours after a sale is marked done, the customer is asked for a rating. One to three stars opens a private complaint and alerts the team. The Google link is shown to everyone, because Google forbids asking only happy customers. This differs from the blueprint on purpose.
+
+**9 PM summary.** The day's figures are saved, shown on the Home screen, and sent by phone alert and WhatsApp.
+
+**Timed work.** The blueprint names n8n for this. The program does the work itself, and on a live site any scheduler, n8n included, only has to call one address every minute.
+
+**Practice mode.** Without accounts, WhatsApp messages are stored and marked "Test only, not sent", and a simple word-matcher stands in for the AI.

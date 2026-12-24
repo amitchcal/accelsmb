@@ -5,7 +5,7 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 ## Layout
 - `packages/core`: shared rules, validation, translations and the API client. Used by website, app and server.
 - `packages/db`: numbered SQL migrations, the database client, sample data.
-- `apps/web`: Next.js website, PWA and the API (`/api/v1`). `apps/mobile`: one Expo app for Android and iPhone.
+- `apps/web`: Next.js website, PWA and the API (`/api/v1`). Client websites are in `src/app/(storefront)`, our own screens in `src/app/(main)`. `apps/mobile`: one Expo app for Android and iPhone.
 - `archive/first-scaffold`: the earlier demo. Reference only; never import from it.
 
 ## Rules
@@ -16,4 +16,8 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 - Money is whole paise. Days and months follow the Indian calendar (`Asia/Kolkata`).
 - Text that owners see goes through `packages/core/src/i18n.ts` in all four languages.
 - The website does everything the app does, on a phone too.
+- Text that customers see goes through `packages/core/src/customer.ts`; WhatsApp template texts through `templates.ts`.
+- Automatic work for a client runs as `db.as(bot(tenantId), ...)`. Slow work goes through `inBackground`; `jobs.ts` must be safe to run twice.
+- Outside services (`llm.ts`, `whatsapp.ts`) must keep working without keys in local practice mode, and never pretend to have sent something.
+- The Google review link is shown for every rating. Never gate it.
 - No secrets in the repository or in chat.

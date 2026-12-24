@@ -18,6 +18,10 @@ Sign in with a sample number. The 6-digit code is printed in the PowerShell wind
 | 60000 00021 | Owner, Demo Glow Salon |
 | 60000 00031 | Owner, Demo Mishti Bhandar |
 
+**Try the new parts:** open http://localhost:3000/demo-biryani, press **Chat with us** and ask for a price. Then sign in as 60000 00011 and open **Inbox**.
+
+**Sample data from before Sprint 2** has no questions, hours or photos. To start again with the full samples, stop `npm run dev` and run `Remove-Item -Recurse -Force .data`. This deletes only the local practice database, including anything you typed into it.
+
 **Phone app:** keep `npm run dev` running, then run `npm run mobile` in a second window. Phone and computer must share the same Wi-Fi.
 
 ## Checks
@@ -30,6 +34,10 @@ Sign in with a sample number. The 6-digit code is printed in the PowerShell wind
 | `npm run db:verify` | Every table is protected. Stop `npm run dev` first when using the local database |
 
 The local database lives in `.data`. Only one program may use it at a time.
+
+## Going live
+
+Every setting is explained in `apps/web/.env.example`. The message texts to submit to Meta for approval are in `packages/core/src/templates.ts`.
 
 ## Status
 

@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { errorKey, type MessageKey } from "@accelsmb/core";
 import { useSession } from "./session";
@@ -23,13 +23,21 @@ export function Button({ label, onPress, busy, quiet }: { label: string; onPress
 }
 export const Input = ({ label, ...p }: TextInputProps & { label: string }) => <View style={{ gap: 6 }}><Text style={s.strong}>{label}</Text><TextInput accessibilityLabel={label} style={s.input} placeholderTextColor={C.muted} {...p} /></View>;
 
+/** A phone number that opens the dialler. */
+export const Dial = ({ phone }: { phone: string }) => <Text accessibilityRole="link" onPress={() => void Linking.openURL(`tel:${phone}`)} style={[s.strong, { color: C.brand, textDecorationLine: "underline", paddingVertical: 8 }]}>{phone}</Text>;
+
 /** Loads when the screen opens and on pull-to-refresh; keeps showing old data if a refresh fails. */
-export function useLoad<T>(fn: () => Promise<T>) {
+export function useLoad<T>(fn: () => Promise<T>, everySeconds = 0) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const load = useCallback(async () => { try { setData(await fn()); setError(null); } catch (e) { setError(errorKey(e)); } }, [fn]);
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    void load();
+    if (!everySeconds) return;
+    const timer = setInterval(() => void load(), everySeconds * 1000); // only while this screen is in front
+    return () => clearInterval(timer);
+  }, [load, everySeconds]));
   return { data, setData, error, setError, refreshing, refresh: async () => { setRefreshing(true); await load(); setRefreshing(false); } };
 }
 export function Screen({ state, children }: { state: { data: unknown; error: MessageKey | null; refreshing: boolean; refresh: () => Promise<void> }; children: ReactNode }) {

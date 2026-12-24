@@ -255,6 +255,12 @@ describe("reviews (CRM-03)", () => {
     await ok(call("POST", `/tenants/${site}/feedback/${f!.id}/close`, { as: OWNER }));
     expect(await ok(call("GET", "/home", { as: OWNER }))).toMatchObject({ tickets: 0 });
   });
+  it("cannot be changed more than a day later", async () => {
+    const [r] = await sql<{ id: string; token: string; rated_at: Date }>("select id, token, rated_at from reviews where status = 'rated' and rating = 2");
+    await sql("update reviews set rated_at = now() - interval '25 hours' where id = $1", [r!.id]);
+    expect((await call("POST", `/site/${site}/rate`, { body: { token: r!.token, rating: 5 } })).status).toBe(404);
+    await sql("update reviews set rated_at = $2 where id = $1", [r!.id, r!.rated_at]);
+  });
 });
 
 describe("9 PM summary (ANA-01)", () => {

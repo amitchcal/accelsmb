@@ -29,6 +29,7 @@ export function StaffEditor({ tenantId, staff, agency, locale = "en" }: { tenant
         <li key={u.id} className="grid gap-2 p-4">
           <div className="flex items-center gap-3"><div className="min-w-0 flex-1"><p className="font-semibold">{u.name}</p><p className="text-sm text-muted">{u.phone} · {t(u.role === "operator" ? "roleStaff" : "roleManager")}{u.isActive ? "" : ` · ${t("paused")}`}</p></div>
             {(agency || u.role === "operator") && <Switch on={u.isActive} disabled={busy} label={`${u.name}: ${t("canSignIn")}`} onChange={(isActive) => void run(() => api.updateStaff(tenantId, u.id, { isActive }))} />}</div>
+          {agency && <div className="flex items-center justify-between"><span>{t("getsBrief")}</span><Switch on={u.getsBrief} disabled={busy} label={`${u.name}: ${t("getsBrief")}`} onChange={(getsBrief) => void run(() => api.updateStaff(tenantId, u.id, { getsBrief }))} /></div>}
           {agency && u.role === "delegated_manager" && <div className="grid sm:grid-cols-2 sm:gap-x-8">{TOGGLES.map((k) => <div key={k} className="flex items-center justify-between"><span>{NAMES[k]}</span><Switch on={u.toggles[k] === true} disabled={busy} label={`${u.name}: ${NAMES[k]}`} onChange={(v) => void run(() => api.updateStaff(tenantId, u.id, { toggles: { ...u.toggles, [k]: v } }))} /></div>)}</div>}
         </li>))}</ul>
     </div>

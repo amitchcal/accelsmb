@@ -1,0 +1,61 @@
+import "server-only";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { DAYS, VERTICAL_PRESETS, formatPaise, textOn } from "@accelsmb/core";
+import { hoursLines } from "./knowledge";
+import { appUrl, siteUrl } from "./site-url";
+import { getSite, type Site } from "./site";
+
+const load = cache(getSite);
+/** `base` is where links start: nothing on the client's own domain, "/short-name" on ours. */
+export async function findSite(params: Promise<{ tenant: string }>): Promise<{ site: Site; base: string; url: string } | null> {
+  let key: string;
+  try { key = decodeURIComponent((await params).tenant); } catch { return null; }
+  const site = await load(key);
+  return site && { site, base: key.startsWith("d~") ? "" : `/${site.slug}`, url: siteUrl(site) };
+}
+export async function needSite(params: Promise<{ tenant: string }>) { return (await findSite(params)) ?? notFound(); }
+
+const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, "")}…`);
+export function siteTitle(s: Site) {
+  const place = s.profile.city ? `${s.name}, ${s.profile.city}` : s.name, full = s.brand.tagline ? `${place}: ${s.brand.tagline}` : `${place}: ${VERTICAL_PRESETS[s.vertical].label}`;
+  return full.length <= 60 ? full : place;
+}
+export const siteDescription = (s: Site) => cut((s.profile.about || `${s.name}${s.profile.city ? ` in ${s.profile.city}` : ""}. ${s.brand.tagline || "Prices, timings and directions."} Call or message us on WhatsApp.`).replace(/\s+/g, " "), 158);
+export const picture = (id: string) => `/api/v1/media/${id}`;
+
+/** The browser-tab picture: the first letter of the name on the shop's colour. */
+const badge = (s: Site) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="${s.brand.color}"/><text x="32" y="45" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="38" fill="${textOn(s.brand.color)}">${([...s.name.replace(/[<&]/g, "")][0] ?? "").toUpperCase()}</text></svg>`)}`;
+
+export function pageMeta({ site, url }: { site: Site; url: string }, path = "", title = siteTitle(site), description = siteDescription(site)): Metadata {
+  const hero = site.media.find((m) => m.kind === "hero") ?? site.media[0];
+  return {
+    metadataBase: new URL(appUrl()), title, description, icons: { icon: badge(site) }, alternates: { canonical: `${url}${path}` },
+    openGraph: { type: "website", title, description, url: `${url}${path}`, siteName: site.name, ...(hero ? { images: [{ url: picture(hero.id), width: hero.width, height: hero.height, alt: hero.alt }] } : {}) },
+    twitter: { card: hero ? "summary_large_image" : "summary" },
+  };
+}
+
+const LONG_DAY = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+/** What search engines and AI assistants read. Every fact here is also visible on the page. */
+export function structuredData(s: Site, url: string): string {
+  const p = s.profile, open = DAYS.flatMap((d) => { const h = p.hours[d]; return h ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: `https://schema.org/${LONG_DAY[d]}`, opens: h.open, closes: h.close }] : []; });
+  const business = {
+    "@type": VERTICAL_PRESETS[s.vertical].schemaType, "@id": `${url}#business`, name: s.name, url, description: siteDescription(s),
+    ...(p.legalName ? { legalName: p.legalName } : {}), ...(p.phone ? { telephone: p.phone } : {}), ...(p.email ? { email: p.email } : {}),
+    ...(p.address || p.city ? { address: { "@type": "PostalAddress", ...(p.address ? { streetAddress: p.address } : {}), ...(p.city ? { addressLocality: p.city } : {}), addressCountry: "IN" } } : {}),
+    ...(open.length ? { openingHoursSpecification: open } : {}), ...(s.media.length ? { image: s.media.map((m) => `${appUrl()}${picture(m.id)}`) } : {}),
+    ...(p.mapsUrl ? { hasMap: p.mapsUrl } : {}), ...(p.socialLinks.length ? { sameAs: p.socialLinks } : {}),
+  };
+  const faq = s.faqs.length ? [{ "@type": "FAQPage", "@id": `${url}#questions`, mainEntity: s.faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) }] : [];
+  // "<" is written as a code so text typed by a person can never close the script element.
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [business, ...faq] }).replace(/</g, "\\u003c");
+}
+/** The same facts as plain text, for AI assistants that look for /llms.txt. */
+export function llmsText(s: Site, url: string): string {
+  const p = s.profile, part = (title: string, lines: string[]) => (lines.length ? `\n## ${title}\n\n${lines.map((l) => `- ${l.replace(/\s+/g, " ")}`).join("\n")}\n` : "");
+  return `# ${s.name}\n\n> ${siteDescription(s)}\n` +
+    part("Contact", [`Website: ${url}`, ...(p.phone ? [`Phone: ${p.phone}`] : []), ...(p.whatsapp ? [`WhatsApp: ${p.whatsapp}`] : []), ...(p.address || p.city ? [`Address: ${[p.address, p.city].filter(Boolean).join(", ")}`] : [])]) +
+    part("Opening hours", hoursLines(p)) + part("Prices", s.items.map((i) => `${i.name} (${i.category})${i.pricePaise ? `: ${formatPaise(i.pricePaise)}` : ""}`)) + part("Questions", s.faqs.map((f) => `${f.question} ${f.answer}`));
+}

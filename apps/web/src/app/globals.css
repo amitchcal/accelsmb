@@ -22,4 +22,13 @@
   .btn-quiet { @apply border border-line bg-panel text-ink hover:bg-tint; }
   .panel { @apply rounded-xl border border-line bg-panel; }
 }
+/* Client websites. --shop is the client's colour and --on-shop the readable text colour on it. */
+@layer components {
+  .sign-type { font-family: var(--font-sign), var(--font-sign-bn), var(--font-sans); font-weight: 700; line-height: 1.02; text-wrap: balance; }
+  .on-shop { background: var(--shop); color: var(--on-shop); }
+  .shop-btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-lg font-semibold; }
+  /* the painted line just inside the edge of a shop's signboard */
+  .sign-frame { border: 2px solid color-mix(in srgb, var(--on-shop) 45%, transparent); border-radius: 1.25rem; }
+  .leader { flex: 1; min-width: 1.5rem; margin-bottom: .3em; border-bottom: 2px dotted #8fa19b; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -7,6 +7,7 @@ import { alertBusiness } from "./alerts";
 import { inBackground, planFollowups, receive, saveLead } from "./chat";
 import { getDb } from "./db";
 import { HttpError, notFound } from "./errors";
+import { businessFacts } from "./knowledge";
 import { bot } from "./usage";
 
 export interface SiteItem { id: string; name: string; category: string; description: string; pricePaise: number; inStock: boolean }
@@ -64,6 +65,12 @@ export async function mediaFile(id: string): Promise<Response> {
   if (!m) throw notFound();
   return new Response(new Uint8Array(m.bytes), { headers: { "content-type": "image/webp", "cache-control": "public, max-age=31536000, immutable" } });
 }
+
+/** Text to paste into the Bolna agent, so calls are answered from the same facts as the chat. */
+export const voiceScript = (who: Principal, id: string) => as(who, async (tx) => {
+  const facts = await businessFacts(tx, id), [t] = await tx.query<{ name: string }>("select name from tenants where id = $1", [id]);
+  return `You answer the phone for ${t!.name}. Speak in short, friendly sentences, in the caller's language: Bengali, Hindi, English or a mix.\nSay early that you are an AI assistant.\nAnswer only from the facts below. If the answer is not there, or the caller is upset or asks for a person, take their name and what they need, and say the team will call back.\nNever invent a price, time or offer. Never ask for card, bank or OTP details. Give no medical, legal or financial advice.\n\nFACTS\n\n${facts.map((f) => f.content).join("\n\n")}`;
+});
 
 // ---- What a website visitor may do. A visitor is known only by the random key in their own browser.
 const keyOf = (visitor: string) => createHash("sha256").update(visitor).digest("hex");

@@ -1,3 +1,4 @@
+import type { MessageStatus } from "./api.ts";
 import { LOCALES, type Locale } from "./domain.ts";
 
 export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हिन्दी", bn: "বাংলা", hinglish: "Hinglish" };
@@ -97,6 +98,7 @@ const T = {
   callAnswered: ["Answered by AI voice", "AI वॉइस ने जवाब दिया", "AI ভয়েস উত্তর দিয়েছে", "AI voice ne jawab diya"],
   callMissed: ["Missed call", "मिस्ड कॉल", "মিসড কল", "Missed call"],
   callRecovered: ["WhatsApp message prepared", "WhatsApp संदेश तैयार किया गया", "WhatsApp বার্তা তৈরি হয়েছে", "WhatsApp message taiyaar kiya"],
+  transcript: ["What was said", "क्या बात हुई", "কী কথা হয়েছে", "Kya baat hui"],
   followups: ["Follow-up messages", "फ़ॉलो-अप संदेश", "ফলো-আপ বার্তা", "Follow-up messages"],
   followupScheduled: ["Planned", "तय है", "নির্ধারিত", "Planned"],
   followupSent: ["Done", "हो गया", "হয়ে গেছে", "Ho gaya"],
@@ -137,4 +139,14 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "no_consent") return "needsPhone";
   if (code === "taken" || code === "invalid") return code;
   return "failed";
+}
+
+/** How a sent message's progress is worded. A received message has none. */
+export const messageStatusKey = (s: MessageStatus): MessageKey | null =>
+  s === "received" ? null : s === "test" ? "statusTest" : s === "failed" ? "statusFailed" : s === "read" ? "statusRead" : s === "queued" || s === "sending" ? "statusSending" : "statusSent";
+const TAGS: Record<Locale, string> = { en: "en-IN", hi: "hi-IN-u-nu-latn", bn: "bn-IN-u-nu-latn", hinglish: "en-IN" };
+/** Indian time: the clock for today, the date as well for any other day. */
+export function when(iso: string, locale: Locale, now = new Date()): string {
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d), at = new Date(iso), time = { hour: "numeric", minute: "2-digit" } as const;
+  return new Intl.DateTimeFormat(TAGS[locale], { timeZone: "Asia/Kolkata", ...(day(at) === day(now) ? time : { day: "numeric", month: "short", ...time }) }).format(at);
 }

@@ -45,7 +45,7 @@ export async function auditSite(base: string, facts: { name: string; phone: stri
   const attr = (p: Page, sel: string, name: string) => p.html.querySelector(sel)?.getAttribute(name)?.trim() ?? "";
   const title = (p: Page) => p.html.querySelector("title")?.text.trim() ?? "", desc = (p: Page) => attr(p, 'meta[name="description"]', "content");
   const all = home.ld, business = all.find((x) => "telephone" in x || "address" in x), faq = all.find((x) => x["@type"] === "FAQPage") as { mainEntity?: { name?: string }[] } | undefined;
-  const questions = home.html.querySelectorAll("summary, h3").map((h) => h.text.trim()).filter((q) => q.endsWith("?"));
+  const headings = home.html.querySelectorAll("summary, h3").map((h) => h.text.trim()), questions = headings.filter((q) => q.endsWith("?"));
   const imgs = pages.flatMap((p) => p.html.querySelectorAll("img"));
   const links = [...new Set(pages.flatMap((p) => p.html.querySelectorAll("a[href]").map((a) => a.getAttribute("href")!).filter((h) => !/^(#|tel:|mailto:)/.test(h)).map((h) => new URL(h, p.url).href.split("#")[0]!).filter((h) => h.startsWith(origin))))].slice(0, 30);
   const linkStatus = await Promise.all(links.map(async (l) => ({ l, s: (await get(l)).status })));
@@ -81,8 +81,8 @@ export async function auditSite(base: string, facts: { name: string; phone: stri
     "SEO-SD-NONE": () => need(all.length > 0, "The home page has no structured data"),
     "SEO-SOCIAL-TAGS": () => on(pages.filter((p) => !attr(p, 'meta[property="og:title"]', "content")), "No sharing preview"),
     "SEO-CONTENT-THIN": () => (home.words >= 200 ? { status: "pass" } : { status: "fail", detail: `The home page has ${home.words} words; aim for 200. Add items, questions and more about the business.`, share: 1 / pages.length }),
-    "AEO-ANSWER-QHEADINGS": () => need(questions.length >= 3, `The home page answers ${questions.length} questions; add at least 3 under "Questions customers ask"`),
-    "AEO-SCHEMA-FAQ": () => (questions.length ? need((faq?.mainEntity?.length ?? 0) > 0 && faq!.mainEntity!.every((q) => questions.includes(q.name ?? "")), "Question markup is missing or does not match what visitors see") : null),
+    "AEO-ANSWER-QHEADINGS": () => need(questions.length >= 3, `The home page answers ${questions.length} ${questions.length === 1 ? "question" : "questions"}; add at least 3 under "Questions customers ask"`),
+    "AEO-SCHEMA-FAQ": () => (faq || questions.length ? need((faq?.mainEntity?.length ?? 0) > 0 && faq!.mainEntity!.every((q) => headings.includes(q.name?.trim() ?? "")), "Question markup is missing or does not match what visitors see") : null),
     "AEO-LOCAL-SCHEMA": () => { const missing = ["name", "telephone", "address", "openingHoursSpecification"].filter((k) => !business?.[k]); return need(!missing.length, `Business markup lacks: ${missing.join(", ")}. Fill in the business profile.`); },
     "AEO-LOCAL-NAP": () => (facts.phone ? on(pages.filter((p) => !p.raw.includes(facts.phone)), "The phone number is missing or different") : { status: "warn", detail: "No phone number in the business profile" }),
     "AEO-ENTITY-CLARITY": () => need(home.text.includes(facts.name) && home.words > 60 && !!desc(home), "The home page does not say plainly who you are"),

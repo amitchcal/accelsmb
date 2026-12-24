@@ -15,14 +15,23 @@ function Home() {
   const h = state.data;
   return (
     <Screen state={state}>{h && <>
+      {h.waiting > 0 && <Notice label={t("waitingChats")} count={h.waiting} onPress={() => router.navigate("/inbox")} />}
+      {h.tickets > 0 && <Notice bad label={t("openTickets")} count={h.tickets} onPress={() => router.push("/feedback")} />}
       <View style={s.panel}><Text style={s.muted}>{t("leadsToday")}</Text><Text style={{ fontSize: 56, lineHeight: 68, fontWeight: "700", color: C.brand }}>{h.leadsToday}</Text></View>
       <View style={{ flexDirection: "row", gap: 12 }}>
         <View style={[s.panel, { flex: 1 }]}><Text style={s.muted}>{t("openOrders")}</Text><Text style={big}>{h.openOrders}</Text></View>
         <Pressable accessibilityRole="link" onPress={() => router.navigate("/stock")} style={[s.panel, { flex: 1 }, h.outOfStock > 0 && { backgroundColor: C.goldTint, borderColor: C.gold }]}>
           <Text style={[s.muted, h.outOfStock > 0 && { color: C.goldInk }]}>{t("outOfStock")}</Text><Text style={big}>{h.outOfStock}<Text style={s.text}> / {h.itemCount}</Text></Text></Pressable>
-      </View></>}</Screen>
+      </View>
+      <View style={[s.panel, { gap: 6 }]}><Text style={s.strong}>{t("dailyBrief")}</Text>
+        {!h.brief ? <Text style={s.muted}>{t("briefAt9")}</Text> : ([["newLeads", h.brief.data.leads], ["chats", h.brief.data.chats], ["calls", h.brief.data.calls], ["missedCalls", h.brief.data.missedCalls], ["orders", h.brief.data.orders], ["sales", formatPaise(h.brief.data.salesPaise)], ["reviews", h.brief.data.reviews]] as const).map(([k, v]) => (
+          <View key={k} style={{ flexDirection: "row", justifyContent: "space-between" }}><Text style={s.muted}>{t(k)}</Text><Text style={s.strong}>{v}</Text></View>))}</View></>}</Screen>
   );
 }
+const Notice = ({ label, count, bad, onPress }: { label: string; count: number; bad?: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="link" onPress={onPress} style={[s.panel, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: bad ? C.badTint : C.goldTint, borderColor: bad ? C.bad : C.gold }]}>
+    <Text style={[s.strong, { flex: 1, color: bad ? C.bad : C.goldInk }]}>{label}</Text><Text style={[big, { color: bad ? C.bad : C.goldInk }]}>{count}</Text></Pressable>
+);
 function Clients() {
   const { api, t } = useSession();
   const state = useLoad(useCallback(() => api.health(), [api]));

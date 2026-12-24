@@ -15,7 +15,7 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
       const f = new FormData(e.currentTarget);
       const status = String(f.get("status"));
       if (status === "suspended" && t.status !== "suspended" && !confirm(`Suspend ${t.name}? Its staff will be signed out until you reactivate it. No data is deleted.`)) return;
-      void run(() => api.updateTenant(t.id, { name: f.get("name"), vertical: f.get("vertical"), status, customDomain: String(f.get("domain")).trim() || null, defaultLocale: f.get("locale"), modules, monthlyBudgetPaise: rupeesToPaise(Number(f.get("budget"))), retainerPaise: rupeesToPaise(Number(f.get("retainer"))) }));
+      void run(() => api.updateTenant(t.id, { name: f.get("name"), vertical: f.get("vertical"), status, customDomain: String(f.get("domain")).trim() || null, defaultLocale: f.get("locale"), modules, monthlyBudgetPaise: rupeesToPaise(Number(f.get("budget"))), retainerPaise: rupeesToPaise(Number(f.get("retainer"))), whatsappPhoneNumberId: String(f.get("waId")).trim() || null, voiceAgentId: String(f.get("voiceAgent")).trim() || null, voiceNumber: String(f.get("voiceNumber")).trim() || null }));
     }}>
       <h2 className="text-xl font-bold">Settings</h2>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -23,11 +23,16 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
         <Field label="Status">{(p) => <select {...p} name="status" defaultValue={t.status}>{TENANT_STATUSES.map((s) => <option key={s} value={s}>{s[0]!.toUpperCase() + s.slice(1)}</option>)}</select>}</Field>
         <Field label="Type of business">{(p) => <select {...p} name="vertical" defaultValue={t.vertical}>{VERTICALS.map((v) => <option key={v} value={v}>{VERTICAL_PRESETS[v].label}</option>)}</select>}</Field>
         <Field label="Main language">{(p) => <select {...p} name="locale" defaultValue={t.defaultLocale}>{LOCALES.map((l) => <option key={l} value={l}>{LOCALE_NAMES[l]}</option>)}</select>}</Field>
-        <Field label="Client's own domain" hint="Saved now. It goes live once client websites and Cloudflare are connected.">{(p) => <input {...p} name="domain" defaultValue={t.customDomain ?? ""} placeholder="order.example.in" autoCapitalize="none" spellCheck={false} />}</Field>
+        <Field label="Client's own domain" hint="Saved now. It works once the domain points here and CUSTOM_DOMAINS is switched on.">{(p) => <input {...p} name="domain" defaultValue={t.customDomain ?? ""} placeholder="order.example.in" autoCapitalize="none" spellCheck={false} />}</Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Budget (₹/month)">{(p) => <input {...p} name="budget" type="number" min={0} step="0.01" defaultValue={t.monthlyBudgetPaise / 100} required />}</Field>
           <Field label="Retainer (₹/month)">{(p) => <input {...p} name="retainer" type="number" min={0} step="0.01" defaultValue={t.retainerPaise / 100} required />}</Field>
         </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-3">
+        <Field label="WhatsApp number id" hint="From Meta, digits only. Not the phone number itself.">{(p) => <input {...p} name="waId" inputMode="numeric" defaultValue={t.whatsappPhoneNumberId ?? ""} />}</Field>
+        <Field label="Bolna agent id" hint="Links finished AI calls to this client.">{(p) => <input {...p} name="voiceAgent" defaultValue={t.voiceAgentId ?? ""} autoCapitalize="none" spellCheck={false} />}</Field>
+        <Field label="Number customers call" hint="Links missed calls to this client.">{(p) => <input {...p} name="voiceNumber" type="tel" defaultValue={t.voiceNumber ?? ""} />}</Field>
       </div>
       <fieldset><legend className="font-semibold">Modules</legend>
         <div className="mt-1 grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4">{MODULE_FLAGS.map((m) => <div key={m} className="flex items-center justify-between"><span>{MODULE_NAMES[m]}</span><Switch on={modules[m]} label={MODULE_NAMES[m]} onChange={(v) => setModules({ ...modules, [m]: v })} /></div>)}</div>
@@ -40,13 +45,15 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
 export function ProfileForm({ id, profile: p0 }: { id: string; profile: BusinessProfile }) {
   const { busy, note, run } = useAction();
   const [hours, setHours] = useState(p0.hours);
-  const text = (name: Exclude<keyof BusinessProfile, "hours">, label: string, type = "text") => <Field label={label}>{(p) => <input {...p} name={name} type={type} defaultValue={p0[name]} />}</Field>;
+  const text = (name: Exclude<keyof BusinessProfile, "hours" | "socialLinks">, label: string, type = "text") => <Field label={label}>{(p) => <input {...p} name={name} type={type} defaultValue={p0[name]} />}</Field>;
   return (
-    <form className="panel grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); void run(() => api.saveProfile(id, { ...f, hours })); }}>
+    <form className="panel grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); void run(() => api.saveProfile(id, { ...f, hours, socialLinks: String(f.social).split(/\s+/).filter(Boolean) })); }}>
       <div><h2 className="text-xl font-bold">Business profile</h2><p className="text-muted">The website, chatbot and voice agent all answer from this.</p></div>
       <div className="grid gap-5 sm:grid-cols-2">
         {text("legalName", "Legal name")}{text("phone", "Phone", "tel")}{text("whatsapp", "WhatsApp number", "tel")}{text("email", "Email", "email")}{text("address", "Address")}{text("city", "City")}
         <div className="sm:col-span-2">{text("googleReviewUrl", "Google review link", "url")}</div>
+        <div className="sm:col-span-2">{text("mapsUrl", "Google Maps link", "url")}</div>
+        <div className="sm:col-span-2"><Field label="Other profiles" hint="Instagram, Facebook, Google Business Profile. One full link per line.">{(p) => <textarea {...p} name="social" rows={3} defaultValue={p0.socialLinks.join("\n")} />}</Field></div>
         <div className="sm:col-span-2"><Field label="About the business">{(p) => <textarea {...p} name="about" rows={4} defaultValue={p0.about} />}</Field></div>
       </div>
       <fieldset><legend className="font-semibold">Opening hours</legend>

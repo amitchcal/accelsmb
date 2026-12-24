@@ -20,3 +20,6 @@ credentials.json
 *.jks
 e2e-server-*.log
 e2e-shots/
+
+# Written by the Next.js command line, not by us
+apps/web/AGENTS.md

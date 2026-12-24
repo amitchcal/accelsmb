@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOMER_KEYS, WA_TEMPLATES, asksForHuman, customerText, detectLocale, followupTimes, isOpen, isStop, renderTemplate, textOn, type TemplateName, LOCALES, MESSAGE_KEYS, VERTICAL_PRESETS, can, canAccessTenant, createTenantSchema, formatPaise, normalisePhone, quota, rupeesToPaise, slugSchema, translate } from "../src/index.ts";
+import { CUSTOMER_KEYS, when, WA_TEMPLATES, asksForHuman, customerText, detectLocale, followupTimes, isOpen, isStop, renderTemplate, textOn, type TemplateName, LOCALES, MESSAGE_KEYS, VERTICAL_PRESETS, can, canAccessTenant, createTenantSchema, formatPaise, normalisePhone, quota, rupeesToPaise, slugSchema, translate } from "../src/index.ts";
 
 describe("roles (DFY-02)", () => {
   const op = { role: "operator", toggles: {} } as const;
@@ -43,6 +43,10 @@ describe("customer messages", () => {
   it("treats only a bare STOP as opting out", () => { for (const t of ["STOP", " stop. ", "बंद करें"]) expect(isStop(t)).toBe(true); for (const t of ["please don't stop", "which bus stop?"]) expect(isStop(t)).toBe(false); });
   it("notices when a person is wanted", () => { expect(asksForHuman("I want to talk to the manager")).toBe(true); expect(asksForHuman("What are your timings?")).toBe(false); });
   it("fills each template completely", () => { for (const n of Object.keys(WA_TEMPLATES) as TemplateName[]) for (const l of ["en", "hi", "bn"] as const) expect(renderTemplate(n, l, ["AA", "BB"])).not.toMatch(/\{\{|undefined/); });
+});
+it("shows Indian time, with the date only for other days", () => {
+  const now = new Date("2026-12-24T20:00:00Z"); // already the 25th in India
+  expect(when("2026-12-24T19:00:00Z", "en", now)).toMatch(/^12:30\s*am$/i); expect(when("2026-12-24T10:00:00Z", "en", now)).toMatch(/24 Dec/);
 });
 describe("time and colour", () => {
   const at = (s: string) => new Date(`${s}+05:30`);
