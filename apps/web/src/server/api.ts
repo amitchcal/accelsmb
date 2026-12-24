@@ -4,6 +4,7 @@ import {
 } from "@accelsmb/core";
 import type { z } from "zod";
 import { COOKIE, SESSION_DAYS, endSession, principalFor, requestCode, verifyCode } from "./auth";
+import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { pushToUser, subscribe } from "./push";
 import * as s from "./services";
@@ -14,14 +15,15 @@ interface Route { method: string; path: string[]; access: "public" | "signed-in"
 function route<S extends z.ZodType>(method: string, path: string, access: Route["access"], body: S, run: (c: Ctx<z.output<S>>) => Promise<unknown>): Route;
 function route(method: string, path: string, access: Route["access"], body: null, run: (c: Ctx<undefined>) => Promise<unknown>): Route;
 function route(method: string, path: string, access: Route["access"], body: z.ZodType | null, run: (c: never) => Promise<unknown>): Route {
-  return { method, path: path.split("/").filter(Boolean), access, ...(body ? { body } : {}), run };
+  return { method, path: path.split("/").filter(Boolean), access, ...(body ? { body } : {}), run: run as Route["run"] };
 }
-const cookie = (value: string, maxAge: number) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`;
+const cookie = (value: string, maxAge: number) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${process.env.NODE_ENV === "production" && process.env.ACCELSMB_LOCAL !== "1" ? "; Secure" : ""}`;
 const requester = (req: Request) => (process.env.TRUSTED_IP_HEADER ? req.headers.get(process.env.TRUSTED_IP_HEADER) ?? "" : "").slice(0, 64);
 const withCookie = (data: unknown, value: string) => Response.json(data, { headers: { "set-cookie": value } });
 
 /** Every endpoint, with who may use it. A path with :tenant is also checked against the person's own business. */
 export const ROUTES: Route[] = [
+  route("GET", "/ready", "public", null, async () => { await (await getDb()).system((tx) => tx.query("select 1")); }),
   route("POST", "/auth/code", "public", requestCodeSchema, async ({ req, body }) => { await requestCode(body.phone, requester(req)); }),
   route("POST", "/auth/verify", "public", verifyCodeSchema, async ({ body }) => {
     const token = await verifyCode(body.phone, body.code, body.client);

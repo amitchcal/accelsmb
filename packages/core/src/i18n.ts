@@ -37,6 +37,27 @@ const T = {
   tooMany: ["Too many attempts. Wait a few minutes and try again.", "बहुत अधिक प्रयास हुए। कुछ मिनट बाद कोशिश करें।", "অনেকবার চেষ্টা হয়েছে। কয়েক মিনিট পরে চেষ্টা করুন।", "Bahut zyada attempts. Kuch minute baad try karein."],
   badPhone: ["Enter a valid mobile number.", "सही मोबाइल नंबर डालें।", "সঠিক মোবাইল নম্বর দিন।", "Sahi mobile number daalein."],
   loading: ["Loading", "लोड हो रहा है", "লোড হচ্ছে", "Load ho raha hai"],
+  catalog: ["Catalog", "कैटलॉग", "ক্যাটালগ", "Catalog"],
+  addItem: ["Add item", "आइटम जोड़ें", "আইটেম যোগ করুন", "Item add karein"],
+  edit: ["Edit", "बदलें", "বদলান", "Edit"],
+  hidden: ["Hidden", "छिपा हुआ", "লুকানো", "Hidden"],
+  itemName: ["Item name", "आइटम का नाम", "আইটেমের নাম", "Item ka naam"],
+  category: ["Category", "श्रेणी", "বিভাগ", "Category"],
+  price: ["Price (₹)", "कीमत (₹)", "দাম (₹)", "Price (₹)"],
+  description: ["Description", "विवरण", "বিবরণ", "Description"],
+  showCustomers: ["Show to customers", "ग्राहकों को दिखाएँ", "গ্রাহকদের দেখান", "Customers ko dikhayein"],
+  save: ["Save", "सहेजें", "সংরক্ষণ করুন", "Save karein"],
+  saved: ["Saved", "सहेजा गया", "সংরক্ষিত হয়েছে", "Save ho gaya"],
+  cancel: ["Cancel", "रद्द करें", "বাতিল", "Cancel"],
+  addPerson: ["Add person", "व्यक्ति जोड़ें", "লোক যোগ করুন", "Person add karein"],
+  name: ["Name", "नाम", "নাম", "Naam"],
+  roleStaff: ["Owner or staff", "मालिक या स्टाफ़", "মালিক বা কর্মী", "Owner ya staff"],
+  roleManager: ["Manager", "मैनेजर", "ম্যানেজার", "Manager"],
+  paused: ["Access paused", "एक्सेस रुका हुआ", "অ্যাক্সেস বন্ধ আছে", "Access ruka hua"],
+  canSignIn: ["Can sign in", "साइन इन कर सकते हैं", "সাইন ইন করতে পারেন", "Sign in kar sakte hain"],
+  taken: ["That already exists.", "यह पहले से मौजूद है।", "এটি আগে থেকেই আছে।", "Yeh pehle se maujood hai."],
+  invalid: ["Check what you entered and try again.", "अपनी जानकारी जाँचकर फिर कोशिश करें।", "আপনার দেওয়া তথ্য দেখে আবার চেষ্টা করুন।", "Details check karke phir try karein."],
+  clients: ["Clients", "क्लाइंट", "ক্লায়েন্ট", "Clients"],
   agencyOnly: ["Manage your clients on the AccelSMB website.", "अपने क्लाइंट AccelSMB वेबसाइट पर संभालें।", "AccelSMB ওয়েবসাইটে আপনার ক্লায়েন্টদের পরিচালনা করুন।", "Apne clients AccelSMB website par manage karein."],
 } satisfies Record<string, [string, string, string, string]>;
 
@@ -51,5 +72,6 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "offline") return "offline";
   if (code === "invalid_code") return "wrongCode";
   if (code === "rate_limited") return "tooMany";
+  if (code === "taken" || code === "invalid") return code;
   return "failed";
 }

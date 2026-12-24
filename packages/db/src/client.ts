@@ -46,8 +46,8 @@ export async function openDb(opts: { url?: string; dir?: string } = {}): Promise
   }
   // No DATABASE_URL: a real PostgreSQL that runs inside Node, stored in a folder (or in memory for tests).
   const [{ PGlite }, { vector }] = await Promise.all([import("@electric-sql/pglite"), import("@electric-sql/pglite-pgvector")]);
-  if (opts.dir) mkdirSync(resolve(opts.dir), { recursive: true });
-  const lite = new PGlite({ ...(opts.dir ? { dataDir: resolve(opts.dir) } : {}), extensions: { vector } });
+  if (opts.dir) mkdirSync(resolve(/*turbopackIgnore: true*/ opts.dir), { recursive: true });
+  const lite = new PGlite({ ...(opts.dir ? { dataDir: resolve(/*turbopackIgnore: true*/ opts.dir) } : {}), extensions: { vector } });
   await lite.waitReady;
   const run = <T>(fn: (tx: Tx) => Promise<T>) =>
     lite.transaction((t) => fn({ query: async <R>(sql: string, params?: unknown[]) => (await t.query<R>(sql, params)).rows })) as Promise<T>;

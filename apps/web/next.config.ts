@@ -10,6 +10,7 @@ const csp = [
 
 export default {
   poweredByHeader: false,
+  agentRules: false,
   transpilePackages: ["@accelsmb/core", "@accelsmb/db"],
   serverExternalPackages: ["@electric-sql/pglite", "@electric-sql/pglite-pgvector", "pg", "web-push"],
   turbopack: { root: join(import.meta.dirname, "../..") },
