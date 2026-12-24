@@ -1,4 +1,5 @@
-import { MapPin, MessageCircle, Phone } from "lucide-react";
+import { MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
+import Link from "next/link";
 import { DAYS, clock, customerText, dayName, formatPaise, isOpen, type CustomerKey } from "@accelsmb/core";
 import { findSite, needSite, pageMeta, picture, structuredData } from "@/server/storefront";
 import { Dock } from "./dock";
@@ -35,7 +36,8 @@ export default async function SiteHome({ params }: Props) {
                 <p className="text-lg">{open !== null && <strong>{t(open ? "openNow" : "closedNow")}</strong>}{place && <span className="block">{place}</span>}</p>
               </div>
               <div className="flex flex-wrap gap-3">
-                {wa && <a href={wa} className="shop-btn bg-white text-ink"><MessageCircle size={22} aria-hidden />{t("whatsapp")}</a>}
+                {s.modules.ordering && <Link href={`${base}/order`} className="shop-btn bg-white text-ink"><ShoppingBag size={22} aria-hidden />{t("orderOnline")}</Link>}
+                {wa && <a href={wa} className={`shop-btn ${s.modules.ordering ? "border-2 border-current" : "bg-white text-ink"}`}><MessageCircle size={22} aria-hidden />{t("whatsapp")}</a>}
                 {map && <a href={map} className="shop-btn border-2 border-current"><MapPin size={22} aria-hidden />{t("directions")}</a>}
               </div>
             </div>
@@ -71,7 +73,7 @@ export default async function SiteHome({ params }: Props) {
           </div></section>
       </main>
       <SiteFooter site={s} base={base} />
-      <Dock siteId={s.id} name={s.name} locale={s.locale} chat={s.modules.chatbot} phone={p.phone} whatsapp={wa} privacy={`${base}/privacy`} />
+      <Dock order={s.modules.ordering ? `${base}/order` : ""} siteId={s.id} name={s.name} locale={s.locale} chat={s.modules.chatbot} phone={p.phone} whatsapp={wa} privacy={`${base}/privacy`} />
     </>
   );
 }

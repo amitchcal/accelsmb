@@ -3,13 +3,14 @@ import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { formatPaise } from "@accelsmb/core";
 import { useSession } from "@/session";
+import { canOrder } from "@/alarm";
 import { C, Screen, s, useLoad } from "@/ui";
 
 export default function Index() { const { me } = useSession(); return me?.role === "agency_admin" ? <Clients /> : <Home />; }
 
 const big = { fontSize: 28, lineHeight: 38, fontWeight: "700", color: C.ink } as const;
 function Home() {
-  const { api, t } = useSession();
+  const { api, me, t } = useSession();
   const router = useRouter();
   const state = useLoad(useCallback(() => api.home(), [api]));
   const h = state.data;
@@ -19,7 +20,7 @@ function Home() {
       {h.tickets > 0 && <Notice bad label={t("openTickets")} count={h.tickets} onPress={() => router.push("/feedback")} />}
       <View style={s.panel}><Text style={s.muted}>{t("leadsToday")}</Text><Text style={{ fontSize: 56, lineHeight: 68, fontWeight: "700", color: C.brand }}>{h.leadsToday}</Text></View>
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <View style={[s.panel, { flex: 1 }]}><Text style={s.muted}>{t("openOrders")}</Text><Text style={big}>{h.openOrders}</Text></View>
+        <Pressable accessibilityRole="link" disabled={!canOrder(me)} onPress={() => router.navigate("/orders")} style={[s.panel, { flex: 1 }]}><Text style={s.muted}>{t("openOrders")}</Text><Text style={big}>{h.openOrders}</Text></Pressable>
         <Pressable accessibilityRole="link" onPress={() => router.navigate("/stock")} style={[s.panel, { flex: 1 }, h.outOfStock > 0 && { backgroundColor: C.goldTint, borderColor: C.gold }]}>
           <Text style={[s.muted, h.outOfStock > 0 && { color: C.goldInk }]}>{t("outOfStock")}</Text><Text style={big}>{h.outOfStock}<Text style={s.text}> / {h.itemCount}</Text></Text></Pressable>
       </View>

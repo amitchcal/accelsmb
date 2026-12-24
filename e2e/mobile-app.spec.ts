@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { openAllDay } from "./helpers";
 // The phone app's own code, drawn by a browser. This covers behaviour, not the feel of a real handset.
 test.use({ baseURL: `http://localhost:${3200 + Number(process.env.E2E_SLOT || 0)}` });
 
@@ -63,4 +64,26 @@ test("owner answers a chat and updates the customer in the app", async ({ page }
   await expect(page.getByText("Saved")).toBeVisible();
   await expect(page.getByText("Stopped").first()).toBeVisible(); // follow-ups end once the customer has booked
   await page.screenshot({ path: `e2e-shots/${project}-native-customer.png` });
+});
+test("an order rings in the app, is accepted, prepared and given to a rider", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  test.skip(test.info().project.name === "desktop", "Phone sizes only");
+  const project = test.info().project.name, site = `http://localhost:${3100 + Number(process.env.E2E_SLOT || 0)}`, post = async (path: string, data: object) => { const r = await page.request.post(`${site}/api/v1/${path}`, { data }); expect(r.status(), await r.text()).toBe(200); return r.json(); };
+  await openAllDay(browser);
+  const html = await (await page.request.get(`${site}/demo-biryani`)).text(), id = /siteId\\?":\\?"([0-9a-f-]{36})/.exec(html)![1]!;
+  await signIn(page, "+916000000011");
+  await expect(page.getByText("New leads today")).toBeVisible();
+  // A customer orders and pays (practice payment) while the app is open.
+  const item = ((await (await page.request.get(`/api/v1/tenants/${id}/catalog`, { headers: { authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("accelsmb.token"))}` } })).json()) as { id: string; name: string }[]).find((i) => i.name === "Mutton Biryani")!;
+  const phone = { android: "9830000091", iphone: "9830000092" }[project]!, name = `App order ${project} ${test.info().repeatEachIndex}`;
+  const basket = { items: [{ id: item.id, qty: 1 }], fulfilment: "delivery", place: { lat: 22.56, lng: 88.36 } }, quote = (await post(`site/${id}/quote`, basket)) as { totalPaise: number };
+  const placed = (await post(`site/${id}/orders`, { ...basket, key: `e2e-${project}-${test.info().repeatEachIndex}-${"k".repeat(20)}`, address: "5 Sample Lane", name, phone, payment: "prepaid", expectedTotalPaise: quote.totalPaise })) as { token: string };
+  await post(`site/${id}/orders/practice-pay`, { token: placed.token });
+  await page.getByRole("link", { name: /New orders waiting/ }).first().click({ timeout: 15_000 });
+  const card = page.getByRole("link", { name: new RegExp(name) }); await expect(card).toBeVisible(); await page.screenshot({ path: `e2e-shots/${project}-native-orders.png` });
+  await card.click();
+  await expect(page.getByText("History")).toBeVisible(); // the order page now covers the list, which has its own Accept button
+  for (const step of ["Accept", "Start preparing", "Mark as ready"]) await page.getByRole("button", { name: step, exact: true }).last().click();
+  await page.getByRole("button", { name: "Sample Rider" }).click();
+  await expect(page.getByRole("button", { name: "Send the link to the rider on WhatsApp" })).toBeVisible(); await page.screenshot({ path: `e2e-shots/${project}-native-order.png` });
 });

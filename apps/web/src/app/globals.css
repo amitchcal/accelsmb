@@ -31,4 +31,11 @@
   .sign-frame { border: 2px solid color-mix(in srgb, var(--on-shop) 45%, transparent); border-radius: 1.25rem; }
   .leader { flex: 1; min-width: 1.5rem; margin-bottom: .3em; border-bottom: 2px dotted #8fa19b; }
 }
+/* Maps */
+.map { position: relative; z-index: 0; overflow: hidden; border-radius: .75rem; background: #e3e8e6; }
+.map .leaflet-container { font: inherit; height: 100%; }
+.map-dot { display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: var(--color-ink); box-shadow: 0 1px 5px rgb(16 35 31 / .5); }
+.map-dot.rider { background: var(--shop, var(--color-brand)); }
+/* A receipt prints on its own, without buttons or the map */
+@media print { .no-print { display: none !important; } body { background: #fff; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

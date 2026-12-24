@@ -1,5 +1,6 @@
 "use client";
-import { MessageCircle, MessagesSquare, Phone, X } from "lucide-react";
+import { MessageCircle, MessagesSquare, Phone, ShoppingBag, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, createApi, customerText, type CustomerKey, type Locale, type VisitorChat } from "@accelsmb/core";
 const api = createApi({ baseUrl: "" });
@@ -14,7 +15,7 @@ function visitorKey(siteId: string): string {
 }
 
 /** On a phone: Call, WhatsApp and Chat always within reach of the thumb. On a computer: the chat button. */
-export function Dock({ siteId, name, locale, chat, phone, whatsapp, privacy }: { siteId: string; name: string; locale: Locale; chat: boolean; phone: string; whatsapp: string; privacy: string }) {
+export function Dock({ order, siteId, name, locale, chat, phone, whatsapp, privacy }: { order: string; siteId: string; name: string; locale: Locale; chat: boolean; phone: string; whatsapp: string; privacy: string }) {
   const t = (k: CustomerKey) => customerText(locale, k);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -24,7 +25,8 @@ export function Dock({ siteId, name, locale, chat, phone, whatsapp, privacy }: {
       {open && <ChatPanel siteId={siteId} name={name} t={t} privacy={privacy} close={() => { setOpen(false); button.current?.focus(); }} />}
       <div className="on-shop fixed inset-x-0 bottom-0 z-10 flex border-t border-white/30 pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-6 md:right-6 md:rounded-xl md:border-2 md:border-white md:pb-0">
         {phone && <a href={`tel:${phone}`} className={`${item} md:hidden`}><Phone size={20} aria-hidden />{t("call")}</a>}
-        {whatsapp && <a href={whatsapp} className={`${item} md:hidden`}><MessageCircle size={20} aria-hidden />{t("whatsapp")}</a>}
+        {order && <Link href={order} className={`${item} md:hidden`}><ShoppingBag size={20} aria-hidden />{t("orderOnline")}</Link>}
+        {!order && whatsapp && <a href={whatsapp} className={`${item} md:hidden`}><MessageCircle size={20} aria-hidden />{t("whatsapp")}</a>}
         {chat && <button ref={button} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={`${item} md:px-5`}><MessagesSquare size={20} aria-hidden /><span className="truncate">{t("chat")}</span></button>}
       </div>
     </>

@@ -5,7 +5,7 @@ import { Field, Note, Switch, api, useAction } from "./client";
 import { useRouter } from "next/navigation";
 
 /** Stock switches for everyone; adding and editing only where the person may. */
-export function CatalogEditor({ tenantId, items, canEdit, locale = "en" }: { tenantId: string; items: CatalogItem[]; canEdit: boolean; locale?: Locale }) {
+export function CatalogEditor({ tenantId, items, canEdit, outletId = null, locale = "en" }: { /** Set to change the stock of one outlet only. */ outletId?: string | null; tenantId: string; items: CatalogItem[]; canEdit: boolean; locale?: Locale }) {
   const t = (k: Parameters<typeof translate>[1]) => translate(locale, k);
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -31,7 +31,7 @@ export function CatalogEditor({ tenantId, items, canEdit, locale = "en" }: { ten
               {canEdit && <button type="button" className="btn px-3 text-brand" aria-label={`${t("edit")}: ${i.name}`} onClick={() => setEditing(i)}>{t("edit")}</button>}
               <Switch on={i.inStock} label={`${i.name}: ${t("inStock")}`} onChange={(inStock) => start(async () => {
                 flip({ id: i.id, inStock }); setError(null);
-                try { await api.setStock(tenantId, i.id, inStock); } catch (e) { setError(t(errorKey(e))); }
+                try { await (outletId ? api.setOutletStock(tenantId, outletId, i.id, inStock) : api.setStock(tenantId, i.id, inStock)); } catch (e) { setError(t(errorKey(e))); }
                 start(() => router.refresh());
               })} />
             </li>))}</ul></section>))}

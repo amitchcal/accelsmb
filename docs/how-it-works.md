@@ -30,6 +30,18 @@
 
 **9 PM summary.** The day's figures are saved, shown on the Home screen, and sent by phone alert and WhatsApp.
 
+**Ordering.** A customer chooses items, places a pin on the map, and the system finds the nearest outlet that is open, delivers there and has the items. The price, fee and total are always worked out again by the server, so a changed page cannot change a price. Orders from WhatsApp and phone calls join the same board.
+
+**One path for every order.** New, accepted, being prepared, ready, with the rider, handed over. A step cannot be skipped, and if two people press at the same time only the first counts. A new order rings on every open staff screen until someone accepts it. If nobody has accepted after three minutes, the staff are alerted again.
+
+**Paying online.** The money goes straight to the client's own Razorpay account and never passes through the agency. An order becomes real only when Razorpay's signed message, or a direct question to Razorpay, confirms the payment. If the outlet refuses or cancels, the full amount is returned automatically. An unpaid order ends after 30 minutes.
+
+**Paying cash.** The customer confirms the order from their own WhatsApp first, which stops most fake orders. The agency can switch this off or set the largest cash order.
+
+**Riders.** A rider needs no app or login, only the link for that one order. The page shows the address, the cash to collect and a button to start. Until delivery the customer sees the rider on a map. The rider finishes with the customer's 4-digit code, or a photo. Afterwards the link no longer shows the customer's details.
+
+**Outlets.** Head office sees everything. A person tied to one outlet sees only that outlet's orders, riders and stock, and the database enforces it.
+
 **Timed work.** The blueprint names n8n for this. The program does the work itself, and on a live site any scheduler, n8n included, only has to call one address every minute.
 
-**Practice mode.** Without accounts, WhatsApp messages are stored and marked "Test only, not sent", and a simple word-matcher stands in for the AI.
+**Practice mode.** Without accounts, WhatsApp messages are stored and marked "Test only, not sent", and a simple word-matcher stands in for the AI. Payments use a practice button and no money moves; the live site never offers that button.

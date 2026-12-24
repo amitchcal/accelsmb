@@ -1,3 +1,5 @@
+import type { OrderSummary } from "./api.ts";
+import type { MessageKey } from "./i18n.ts";
 /**
  * One path for every order, whatever the business or the channel (FC-06).
  * PLACED waits for online payment. COD_CONFIRM waits for the customer to confirm a cash order.
@@ -29,3 +31,7 @@ export const nextStatuses = (from: OrderStatus, actor: OrderActor, fulfilment: F
 export const isFinished = (s: OrderStatus) => s === "DELIVERED" || s === "REJECTED" || s === "CANCELLED";
 /** Not yet the outlet's business: nobody has paid or confirmed. */
 export const isUnconfirmed = (s: OrderStatus) => s === "PLACED" || s === "COD_CONFIRM" || s === "RX_VERIFICATION";
+/** The one step staff take most often from here. Refusing and cancelling need a reason, so they are never the main step. */
+export const mainStep = (o: Pick<OrderSummary, "status" | "fulfilment">): OrderStatus | undefined => nextStatuses(o.status, "staff", o.fulfilment).find((s) => s !== "CANCELLED" && s !== "REJECTED" && !(o.status === "DISPATCHED" && s === "READY_FOR_DISPATCH"));
+/** What staff read about the money for an order, or null while there is nothing to say. */
+export const moneyKey = (o: Pick<OrderSummary, "refund" | "paymentMode" | "paymentStatus" | "status">): MessageKey | null => (o.refund ? `refund_${o.refund}` : o.paymentStatus === "paid" ? (o.paymentMode === "cod" ? "paidCash" : "paidOnline") : o.paymentMode === "cod" && !isFinished(o.status) ? "cashDue" : null);

@@ -219,11 +219,11 @@ async function delivery(token: string): Promise<{ id: string; tenantId: string; 
 export async function riderJob(token: string): Promise<RiderJob> {
   const f = await delivery(token);
   return (await getDb()).as(bot(f.tenantId), async (tx) => {
-    const [o] = await tx.query<{ business: string; number: number; customer: { name: string; phone: string; address?: string; lat?: number; lng?: number }; note: string; items: OrderLine[]; total: number; mode: string; oname: string; oaddress: string; ophone: string | null }>(
-      "select t.name as business, o.order_number::float8 as number, o.customer, o.note, o.items, o.total_paise::float8 as total, o.payment_mode as mode, n.name as oname, n.address as oaddress, n.phone as ophone from orders o join tenants t on t.id = o.tenant_id join nodes n on n.id = o.node_id where o.tenant_id = $1 and o.id = $2", [f.tenantId, f.orderId]);
+    const [o] = await tx.query<{ business: string; locale: RiderJob["locale"]; number: number; customer: { name: string; phone: string; address?: string; lat?: number; lng?: number }; note: string; items: OrderLine[]; total: number; mode: string; oname: string; oaddress: string; ophone: string | null }>(
+      "select t.name as business, t.default_locale as locale, o.order_number::float8 as number, o.customer, o.note, o.items, o.total_paise::float8 as total, o.payment_mode as mode, n.name as oname, n.address as oaddress, n.phone as ophone from orders o join tenants t on t.id = o.tenant_id join nodes n on n.id = o.node_id where o.tenant_id = $1 and o.id = $2", [f.tenantId, f.orderId]);
     const live = f.status === "assigned" || f.status === "started", c = o!.customer;
     return {
-      business: o!.business, number: o!.number, status: f.status as RiderJob["status"], outlet: { name: o!.oname, address: o!.oaddress, phone: o!.ophone },
+      business: o!.business, locale: o!.locale, number: o!.number, status: f.status as RiderJob["status"], outlet: { name: o!.oname, address: o!.oaddress, phone: o!.ophone },
       // The customer's details disappear from the link once the work is over.
       name: live ? c.name : "", phone: live ? c.phone : "", address: live ? c.address ?? "" : "", place: live ? spot(c.lat ?? null, c.lng ?? null) : null, note: live ? o!.note : "",
       items: o!.items.map(({ name, qty }) => ({ name, qty })), collectPaise: live && o!.mode === "cod" ? o!.total : 0,
@@ -264,3 +264,6 @@ export async function riderDeliver(v: z.output<typeof riderDeliverSchema>): Prom
   if (result === "moved") await after(f.tenantId, f.orderId);
   return riderJob(v.token);
 }
+
+/** Outlets a customer may collect from, for the order page. */
+export const pickupPlaces = async (id: string) => (await getDb()).as(bot(id), async (tx) => (await outletsIn(tx, id)).filter((o) => o.isActive).map((o) => ({ id: o.id, name: o.name, address: o.address, place: spot(o.lat, o.lng) })));

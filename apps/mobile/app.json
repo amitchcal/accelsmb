@@ -1,10 +1,41 @@
 {
   "expo": {
-    "name": "AccelSMB", "slug": "accelsmb", "scheme": "accelsmb", "version": "0.1.0", "orientation": "portrait",
-    "icon": "./assets/icon.png", "userInterfaceStyle": "light",
-    "ios": { "supportsTablet": true, "bundleIdentifier": "in.accelsmb.app", "infoPlist": { "ITSAppUsesNonExemptEncryption": false } },
-    "android": { "package": "in.accelsmb.app", "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#0a5c50" } },
-    "web": { "output": "single", "bundler": "metro" },
-    "plugins": ["expo-router", "expo-secure-store"]
+    "name": "AccelSMB",
+    "slug": "accelsmb",
+    "scheme": "accelsmb",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.accelsmb.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "in.accelsmb.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0a5c50"
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
+    ]
   }
 }

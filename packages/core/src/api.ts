@@ -50,7 +50,7 @@ export interface Quote { problem: QuoteProblem | null; outlet: { id: string; nam
 export type PayWith = { provider: "razorpay"; keyId: string; orderId: string; amountPaise: number } | { provider: "practice"; amountPaise: number };
 /** What the customer sees on their own order page. */
 export interface TrackedOrder { number: number; status: OrderStatus; fulfilment: Fulfilment; paymentMode: "prepaid" | "cod"; paymentStatus: PaymentStatus; refund: OrderSummary["refund"]; lines: OrderLine[]; subtotalPaise: number; feePaise: number; totalPaise: number; createdAt: string; etaAt: string | null; reason: string | null; outlet: { name: string; address: string; phone: string | null; place: { lat: number; lng: number } | null }; address: string; place: { lat: number; lng: number } | null; canCancel: boolean; rider: { name: string; phone: string | null; code: string | null; place: { lat: number; lng: number } | null; trackingUrl: string | null } | null }
-export interface RiderJob { business: string; number: number; status: "assigned" | "started" | "delivered" | "cancelled"; name: string; phone: string; address: string; place: { lat: number; lng: number } | null; note: string; items: { name: string; qty: number }[]; collectPaise: number; outlet: { name: string; address: string; phone: string | null } }
+export interface RiderJob { business: string; locale: Locale; number: number; status: "assigned" | "started" | "delivered" | "cancelled"; name: string; phone: string; address: string; place: { lat: number; lng: number } | null; note: string; items: { name: string; qty: number }[]; collectPaise: number; outlet: { name: string; address: string; phone: string | null } }
 
 export class ApiError extends Error {
   readonly status: number;

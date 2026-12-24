@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { LOCALES, LOCALE_NAMES, errorKey, translate, type Locale, type MessageKey } from "@accelsmb/core";
 import { Field, SignOut, api } from "@/components/client";
 
-export function SettingsPanel({ name, phone, locale, pushKey, team }: { team: boolean; name: string; phone: string; locale: Locale; pushKey: string | null }) {
+export function SettingsPanel({ name, phone, locale, pushKey, team, ordering }: { team: boolean; ordering: boolean; name: string; phone: string; locale: Locale; pushKey: string | null }) {
   const router = useRouter();
   const t = (k: MessageKey) => translate(locale, k);
   const [alerts, setAlerts] = useState<"unavailable" | "off" | "on" | "blocked">("unavailable");
@@ -21,7 +21,7 @@ export function SettingsPanel({ name, phone, locale, pushKey, team }: { team: bo
     <div className="grid gap-4">
       <h1 className="text-2xl font-bold">{t("settings")}</h1>
       <div className="panel p-5"><p className="font-semibold">{name}</p><p className="text-muted">{phone}</p></div>
-      <nav aria-label={t("settings")} className="flex gap-3 md:hidden"><Link href="/app/feedback" className="btn-quiet flex-1">{t("feedback")}</Link>{team && <Link href="/app/team" className="btn-quiet flex-1">{t("team")}</Link>}</nav>
+      <nav aria-label={t("settings")} className="flex flex-wrap gap-3 md:hidden">{ordering && <Link href="/app/customers" className="btn-quiet flex-1">{t("customers")}</Link>}<Link href="/app/feedback" className="btn-quiet flex-1">{t("feedback")}</Link>{team && <Link href="/app/team" className="btn-quiet flex-1">{t("team")}</Link>}</nav>
       <div className="panel p-5"><Field label={t("language")}>{(p) => <select {...p} value={locale} onChange={(e) => void attempt(async () => { await api.setLocale(e.target.value as Locale); localStorage.setItem("locale", e.target.value); router.refresh(); })}>{LOCALES.map((l) => <option key={l} value={l}>{LOCALE_NAMES[l]}</option>)}</select>}</Field></div>
       <div className="panel grid gap-3 p-5"><h2 className="font-semibold">{t("alerts")}</h2>
         {alerts === "unavailable" && <p className="text-muted">{t("alertsUnavailable")}</p>}

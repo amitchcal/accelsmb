@@ -26,9 +26,9 @@ describe("which outlet delivers (FC-03)", () => {
   const park = { lat: 22.5535, lng: 88.3525 }, saltLake = { lat: 22.5867, lng: 88.4171 };
   const outlet = (id: string, at: { lat: number; lng: number } | null, more: Partial<OutletArea> = {}): OutletArea => ({ id, lat: at?.lat ?? null, lng: at?.lng ?? null, radiusKm: 5, zone: null, baseFeePaise: 2000, perKmFeePaise: 500, ...more });
   it("measures distance", () => { expect(distanceKm(park, saltLake)).toBeCloseTo(7.6, 0); expect(distanceKm(park, park)).toBe(0); });
-  it("picks the nearest outlet and charges by distance, in whole paise", () => {
+  it("picks the nearest outlet and charges by distance, in whole rupees", () => {
     const r = resolveOutlet([outlet("far", saltLake, { radiusKm: 20 }), outlet("near", park)], { lat: 22.56, lng: 88.36 })!;
-    expect(r.outlet.id).toBe("near"); expect(r.feePaise).toBe(2000 + Math.round(500 * r.km)); expect(Number.isInteger(r.feePaise)).toBe(true);
+    expect(r.outlet.id).toBe("near"); expect(r.feePaise).toBe(Math.round((2000 + 500 * r.km) / 100) * 100); expect(r.feePaise % 100).toBe(0);
   });
   it("refuses a place nobody reaches, and an outlet with no location", () => {
     expect(resolveOutlet([outlet("a", park)], { lat: 22.8, lng: 88.35 })).toBeNull(); expect(resolveOutlet([outlet("a", null)], park)).toBeNull();

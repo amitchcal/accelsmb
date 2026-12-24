@@ -1,8 +1,8 @@
 "use client";
-import { Contact, House, MessagesSquare, Package, Settings, Star, Users } from "lucide-react";
+import { Contact, House, MessagesSquare, Package, Settings, ShoppingBag, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const ICONS = { home: House, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings };
+const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings };
 export interface TabItem { href: string; icon: keyof typeof ICONS; label: string; wide?: boolean }
 export function Tabs({ tabs }: { tabs: TabItem[] }) {
   const path = usePathname();

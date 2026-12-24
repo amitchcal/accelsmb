@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSession } from "@/session";
+import { canOrder, useWaiting } from "@/alarm";
 import { C } from "@/ui";
 
 /** Simple drawn icons: a house, a speech bubble, a person, a stack of items, and sliders. */
@@ -16,6 +17,9 @@ const HomeIcon = ({ color }: { color: ColorValue }) => (
 const InboxIcon = ({ color }: { color: ColorValue }) => (
   <View style={box}><View style={{ width: 22, height: 15, borderRadius: 5, backgroundColor: color }} /><View style={{ width: 0, height: 0, marginRight: 8, borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 6, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: color }} /></View>
 );
+const OrdersIcon = ({ color }: { color: ColorValue }) => (
+  <View style={box}><View style={{ width: 10, height: 6, borderWidth: 2, borderBottomWidth: 0, borderColor: color, borderTopLeftRadius: 5, borderTopRightRadius: 5 }} /><View style={{ width: 20, height: 15, borderRadius: 3, backgroundColor: color }} /></View>
+);
 const PersonIcon = ({ color }: { color: ColorValue }) => (
   <View style={[box, { gap: 2 }]}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} /><View style={{ width: 20, height: 10, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: color }} /></View>
 );
@@ -28,7 +32,7 @@ const SettingsIcon = ({ color }: { color: ColorValue }) => (
 export default function TabLayout() {
   const { t, me } = useSession();
   const { bottom } = useSafeAreaInsets();
-  const agency = me?.role === "agency_admin";
+  const agency = me?.role === "agency_admin", ordering = canOrder(me), waiting = useWaiting();
   return (
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: C.brand }, headerTintColor: "#fff", headerTitle: me?.tenantName ?? "AccelSMB",
@@ -37,8 +41,9 @@ export default function TabLayout() {
       tabBarStyle: { height: 68 + bottom, paddingTop: 6, paddingBottom: 6 + bottom }, tabBarLabelStyle: { fontSize: 12, lineHeight: 20 },
     }}>
       <Tabs.Screen name="index" options={{ title: t(agency ? "clients" : "home"), tabBarIcon: HomeIcon }} />
+      <Tabs.Screen name="orders" options={{ title: t("orders"), tabBarIcon: OrdersIcon, href: ordering ? "/orders" : null, tabBarBadge: waiting || undefined, tabBarBadgeStyle: { backgroundColor: C.gold, color: C.ink } }} />
       <Tabs.Screen name="inbox" options={{ title: t("inbox"), tabBarIcon: InboxIcon, href: agency ? null : "/inbox" }} />
-      <Tabs.Screen name="customers" options={{ title: t("customers"), tabBarIcon: PersonIcon, href: agency ? null : "/customers" }} />
+      <Tabs.Screen name="customers" options={{ title: t("customers"), tabBarIcon: PersonIcon, href: agency || ordering ? null : "/customers" }} />
       <Tabs.Screen name="stock" options={{ title: t("stock"), tabBarIcon: StockIcon, href: agency ? null : "/stock" }} />
       <Tabs.Screen name="settings" options={{ title: t("settings"), tabBarIcon: SettingsIcon }} />
     </Tabs>

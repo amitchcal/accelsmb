@@ -5,6 +5,7 @@ import { useHeaderHeight } from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorKey, messageStatusKey, when, type Chat } from "@accelsmb/core";
 import { useSession } from "@/session";
+import { WaitingOrders } from "@/alarm";
 import { Button, C, Dial, s, useLoad } from "@/ui";
 
 export default function ChatScreen() {
@@ -15,6 +16,7 @@ export default function ChatScreen() {
   const act = async (work: () => Promise<Chat>) => { setBusy(true); state.setError(null); try { state.setData(await work()); return true; } catch (e) { state.setError(errorKey(e)); return false; } finally { setBusy(false); } };
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={headerHeight}>
+      <WaitingOrders />
       <ScrollView ref={list} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
         {!c && !state.error && <ActivityIndicator color={C.brand} accessibilityLabel={t("loading")} />}
         {c && <>

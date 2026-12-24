@@ -20,12 +20,12 @@ const inRing = (p: Point, ring: [number, number][]) => {
 /** Inside the outer ring and in none of the holes. */
 export const inZone = (p: Point, z: Zone) => !!z.coordinates[0] && inRing(p, z.coordinates[0]) && !z.coordinates.slice(1).some((hole) => inRing(p, hole));
 
-/** The nearest outlet that delivers to this place, with the fee in whole paise. A drawn area wins over a radius. */
+/** The nearest outlet that delivers to this place, with the fee rounded to a whole rupee. A drawn area wins over a radius. */
 export function resolveOutlet<T extends OutletArea>(outlets: T[], to: Point): { outlet: T; km: number; feePaise: number } | null {
   return outlets.flatMap((outlet) => {
     if (outlet.lat === null || outlet.lng === null) return [];
     const km = distanceKm({ lat: outlet.lat, lng: outlet.lng }, to);
     if (!(outlet.zone ? inZone(to, outlet.zone) : outlet.radiusKm !== null && km <= outlet.radiusKm)) return [];
-    return [{ outlet, km, feePaise: outlet.baseFeePaise + Math.round(outlet.perKmFeePaise * km) }];
+    return [{ outlet, km, feePaise: Math.round((outlet.baseFeePaise + outlet.perKmFeePaise * km) / 100) * 100 }];
   }).sort((a, b) => a.km - b.km || a.outlet.id.localeCompare(b.outlet.id))[0] ?? null;
 }

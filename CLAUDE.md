@@ -20,4 +20,7 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 - Automatic work for a client runs as `db.as(bot(tenantId), ...)`. Slow work goes through `inBackground`; `jobs.ts` must be safe to run twice.
 - Outside services (`llm.ts`, `whatsapp.ts`) must keep working without keys in local practice mode, and never pretend to have sent something.
 - The Google review link is shown for every rating. Never gate it.
+- Order steps live only in `order-machine.ts`; change a status only through `moveIn` in `order-moves.ts`. Never trust a price, fee or total from a browser.
+- Outlet-owned tables also need the outlet policy (`app_node()`), so branch staff see only their outlet. Client payment keys are stored only through `secrets.ts`.
+- `practice` payments must stay impossible on a live site.
 - No secrets in the repository or in chat.
