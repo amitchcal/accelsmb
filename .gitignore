@@ -1,22 +1,19 @@
-# Dependencies
 node_modules/
-.pnp
-.pnp.js
-
-# Next.js
 .next/
-out/
-build/
-
-# Environment variables (NEVER commit secrets)
+.expo/
+dist/
+.data/
+.data-*/
 .env
 .env.local
 .env.*.local
-
-# Logs & misc
 *.log
-.DS_Store
-Thumbs.db
 coverage/
-next-env.d.ts
+test-results/
+playwright-report/
 *.tsbuildinfo
+next-env.d.ts
+expo-env.d.ts
+credentials.json
+*.p8
+*.jks

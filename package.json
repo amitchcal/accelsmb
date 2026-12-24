@@ -2,32 +2,26 @@
   "name": "accelsmb",
   "version": "0.1.0",
   "private": true,
-  "description": "AccelSMB — Multi-Tenant DFY AI Growth & Q-Commerce Operating System for Indian SMBs",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test \"tests/*.test.ts\"",
-    "db:migrate": "node -e \"console.log('Apply dataconnect/sql/001_initial_schema.sql to your Cloud SQL / PostgreSQL instance via psql or Firebase SQL Connect.')\""
-  },
-  "dependencies": {
-    "lucide-react": "^0.511.0",
-    "next": "^15.3.3",
-    "pg": "^8.14.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "zod": "^3.24.2"
+    "dev": "npm run dev -w @accelsmb/web",
+    "build": "npm run build -w @accelsmb/web",
+    "start": "npm run start -w @accelsmb/web",
+    "mobile": "npm run start -w @accelsmb/mobile",
+    "db:migrate": "node packages/db/src/cli.ts migrate",
+    "db:seed": "node packages/db/src/cli.ts seed",
+    "db:admin": "node packages/db/src/cli.ts admin",
+    "db:verify": "node packages/db/src/cli.ts verify",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
-    "@types/pg": "^8.11.14",
-    "@types/react": "^19.1.2",
-    "@types/react-dom": "^19.1.2",
-    "autoprefixer": "^10.4.21",
-    "postcss": "^8.5.3",
-    "tailwindcss": "^3.4.17",
-    "typescript": "^5.8.3"
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
   }
 }

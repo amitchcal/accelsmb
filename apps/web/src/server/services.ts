@@ -1,0 +1,156 @@
+import {
+  VERTICAL_PRESETS, can, profileSchema, quota, TOGGLES,
+  type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type Toggles, type Vertical,
+  catalogItemSchema, createStaffSchema, createTenantSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema,
+} from "@accelsmb/core";
+import type { Tx } from "@accelsmb/db";
+import type { z } from "zod";
+import { getDb } from "./db";
+import { HttpError, forbidden, notFound } from "./errors";
+
+type In<S extends z.ZodType> = z.output<S>;
+const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view"];
+/** Start of a day or month on the Indian calendar, whatever the server's own time zone. */
+const ist = (unit: "day" | "month") => `(date_trunc('${unit}', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
+const SUMMARY = `t.id, t.slug, t.name, t.vertical, t.status, t.custom_domain as "customDomain"`;
+
+const as = async <T>(who: Principal, fn: (tx: Tx) => Promise<T>) => (await getDb()).as(who, fn);
+const audit = (tx: Tx, who: Principal, tenantId: string | null, action: string, detail: unknown = {}) =>
+  tx.query("insert into audit_log (tenant_id, actor_id, action, detail) values ($1,$2,$3,$4)", [tenantId, who.userId, action, JSON.stringify(detail)]);
+
+/** Builds "a = $2, b = $3" from the fields that were sent. Column names come from code, never from the request. */
+function setters(columns: Record<string, unknown>, from: number) {
+  const used = Object.entries(columns).filter(([, v]) => v !== undefined);
+  return { sql: used.map(([c], i) => `${c} = $${i + from}`).join(", "), values: used.map(([, v]) => v) };
+}
+
+export async function me(who: Principal): Promise<Me> {
+  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; modules: Me["modules"] }>("select name, modules from tenants where id = $1", [who.tenantId])))[0] : undefined;
+  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)) };
+}
+
+export const setLocale = async (who: Principal, locale: string) => {
+  // By own id only; an agency admin has no tenant, so this runs outside the tenant rules.
+  await (await getDb()).system((tx) => tx.query("update tenant_users set locale = $2 where id = $1", [who.userId, locale]));
+};
+
+export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => {
+  if (!who.tenantId) throw forbidden();
+  const [r] = await tx.query<AppHome>(
+    `select t.name as "tenantName",
+      (select count(*)::int from leads_crm where tenant_id = t.id and created_at >= ${ist("day")}) as "leadsToday",
+      (select count(*)::int from orders where tenant_id = t.id and status not in ('DELIVERED','REJECTED','CANCELLED')) as "openOrders",
+      (select count(*)::int from catalog_items where tenant_id = t.id and is_active) as "itemCount",
+      (select count(distinct i.item_id)::int from node_inventory i join catalog_items c on c.id = i.item_id where i.tenant_id = t.id and c.is_active and not i.in_stock) as "outOfStock"
+     from tenants t where t.id = $1`, [who.tenantId]);
+  return r!;
+});
+
+export const health = (who: Principal): Promise<TenantHealth[]> => as(who, async (tx) => {
+  const rows = await tx.query<Omit<TenantHealth, "quotaPercent" | "quotaLevel" | "spentPaise" | "budgetPaise" | "lastWebhookAt"> & { spent: string; budget: string; last: Date | null }>(
+    `select ${SUMMARY}, t.whatsapp_status as whatsapp, t.monthly_budget_paise as budget, coalesce(u.spent, 0) as spent, w.last, coalesce(w.failed, 0)::int as "failedWebhooks24h",
+       coalesce(l.today, 0)::int as "leadsToday", coalesce(l.week, 0)::int as "leads7d"
+     from tenants t
+     left join (select tenant_id, sum(cost_paise) as spent from usage_ledger where recorded_at >= ${ist("month")} group by 1) u on u.tenant_id = t.id
+     left join (select tenant_id, max(received_at) as last, count(*) filter (where not ok and received_at > now() - interval '24 hours') as failed from processed_webhooks group by 1) w on w.tenant_id = t.id
+     left join (select tenant_id, count(*) filter (where created_at >= ${ist("day")}) as today, count(*) as week from leads_crm where created_at > now() - interval '7 days' group by 1) l on l.tenant_id = t.id
+     order by t.name`);
+  return rows.map(({ spent, budget, last, ...r }) => {
+    const spentPaise = Math.round(Number(spent)), budgetPaise = Number(budget), q = quota(spentPaise, budgetPaise);
+    return { ...r, spentPaise, budgetPaise, lastWebhookAt: last ? new Date(last).toISOString() : null, quotaPercent: q.percent, quotaLevel: q.level };
+  });
+});
+
+export const createTenant = (who: Principal, v: In<typeof createTenantSchema>) => as(who, async (tx) => {
+  const [t] = await tx.query<{ id: string }>(
+    "insert into tenants (slug, name, vertical, modules, profile, monthly_budget_paise, retainer_paise) values ($1,$2,$3,$4,$5,$6,$7) returning id",
+    [v.slug, v.name, v.vertical, JSON.stringify(VERTICAL_PRESETS[v.vertical].modules), JSON.stringify({ phone: v.ownerPhone, whatsapp: v.ownerPhone }), v.monthlyBudgetPaise, v.retainerPaise]);
+  await tx.query("insert into nodes (tenant_id, code, name, is_hq) values ($1,'MAIN','Main outlet',true)", [t!.id]);
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role) values ($1,$2,$3,'operator')", [t!.id, v.ownerName, v.ownerPhone]);
+  await audit(tx, who, t!.id, "tenant.created", { slug: v.slug });
+  return { id: t!.id };
+});
+
+export const getTenant = (who: Principal, id: string): Promise<TenantDetail> => as(who, async (tx) => {
+  const [t] = await tx.query<Omit<TenantDetail, "monthlyBudgetPaise" | "retainerPaise"> & { b: string; r: string }>(
+    `select ${SUMMARY}, t.default_locale as "defaultLocale", t.modules, t.profile, t.monthly_budget_paise as b, t.retainer_paise as r from tenants t where t.id = $1`, [id]);
+  if (!t) throw notFound();
+  const { b, r, ...rest } = t;
+  return { ...rest, profile: profileSchema.parse(t.profile), monthlyBudgetPaise: Number(b), retainerPaise: Number(r) };
+});
+
+export const updateTenant = (who: Principal, id: string, v: In<typeof updateTenantSchema>) => as(who, async (tx) => {
+  const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, modules: v.modules && JSON.stringify(v.modules), monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise }, 2);
+  if (!s.sql) return;
+  if (!(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
+  await audit(tx, who, id, "tenant.updated", v);
+});
+
+export const saveProfile = (who: Principal, id: string, v: In<typeof profileSchema>) => as(who, async (tx) => {
+  if (!(await tx.query("update tenants set profile = $2, updated_at = now() where id = $1 returning id", [id, JSON.stringify(v)])).length) throw notFound();
+  await audit(tx, who, id, "tenant.profile_updated");
+});
+
+export const listCatalog = (who: Principal, id: string): Promise<CatalogItem[]> => as(who, async (tx) =>
+  (await tx.query<Omit<CatalogItem, "pricePaise"> & { price: string }>(
+    `select c.id, c.name, c.category, c.description, c.price_paise as price, c.is_active as "isActive",
+       not exists (select 1 from node_inventory i where i.item_id = c.id and not i.in_stock) as "inStock"
+     from catalog_items c where c.tenant_id = $1 order by c.category, c.name, c.id`, [id])).map(({ price, ...c }) => ({ ...c, pricePaise: Number(price) })));
+
+export const createItem = (who: Principal, id: string, v: In<typeof catalogItemSchema>) => as(who, async (tx) => {
+  const [c] = await tx.query<{ id: string }>("insert into catalog_items (tenant_id, name, category, description, price_paise, is_active) values ($1,$2,$3,$4,$5,$6) returning id", [id, v.name, v.category, v.description, v.pricePaise, v.isActive]);
+  await audit(tx, who, id, "catalog.created", { itemId: c!.id });
+  return { id: c!.id };
+});
+
+export const updateItem = (who: Principal, id: string, itemId: string, v: In<typeof updateCatalogItemSchema>) => as(who, async (tx) => {
+  const s = setters({ name: v.name, category: v.category, description: v.description, price_paise: v.pricePaise, is_active: v.isActive }, 3);
+  if (!s.sql) return;
+  if (!(await tx.query(`update catalog_items set ${s.sql}, updated_at = now() where tenant_id = $1 and id = $2 returning id`, [id, itemId, ...s.values])).length) throw notFound();
+  await audit(tx, who, id, "catalog.updated", { itemId, ...v });
+});
+
+/** One switch per item. It covers every outlet until outlet-level stock arrives with FC-01. */
+export const setStock = (who: Principal, id: string, itemId: string, inStock: boolean) => as(who, async (tx) => {
+  if (!(await tx.query("select 1 from catalog_items where tenant_id = $1 and id = $2", [id, itemId])).length) throw notFound();
+  await tx.query(
+    `insert into node_inventory (tenant_id, node_id, item_id, in_stock) select $1, n.id, $2, $3 from nodes n where n.tenant_id = $1
+     on conflict (node_id, item_id) do update set in_stock = excluded.in_stock, updated_at = now()`, [id, itemId, inStock]);
+  await audit(tx, who, id, "stock.changed", { itemId, inStock });
+});
+
+export const listStaff = (who: Principal, id: string): Promise<StaffMember[]> => as(who, (tx) =>
+  tx.query<StaffMember>(`select id, name, phone, role, toggles, is_active as "isActive" from tenant_users where tenant_id = $1 order by name, id`, [id]));
+
+const cleanToggles = (t: Toggles) => Object.fromEntries(TOGGLES.map((k) => [k, t[k] === true]));
+
+export const createStaff = (who: Principal, id: string, v: In<typeof createStaffSchema>) => as(who, async (tx) => {
+  // Only the agency hands out manager powers; a manager with can_manage_staff may add plain staff.
+  if (who.role !== "agency_admin" && v.role !== "operator") throw forbidden();
+  const [u] = await tx.query<{ id: string }>("insert into tenant_users (tenant_id, name, phone, role, toggles) values ($1,$2,$3,$4,$5) returning id",
+    [id, v.name, v.phone, v.role, JSON.stringify(v.role === "delegated_manager" ? cleanToggles(v.toggles) : {})]);
+  await audit(tx, who, id, "staff.created", { userId: u!.id, role: v.role });
+  return { id: u!.id };
+});
+
+export const updateStaff = (who: Principal, id: string, userId: string, v: In<typeof updateStaffSchema>) => as(who, async (tx) => {
+  const [u] = await tx.query<{ role: string }>("select role from tenant_users where tenant_id = $1 and id = $2 for update", [id, userId]);
+  if (!u) throw notFound();
+  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined)) throw forbidden();
+  const role = v.role ?? u.role;
+  const toggles = role === "operator" ? {} : v.toggles && cleanToggles(v.toggles);
+  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive }, 3);
+  if (s.sql) await tx.query(`update tenant_users set ${s.sql} where tenant_id = $1 and id = $2`, [id, userId, ...s.values]);
+  await audit(tx, who, id, "staff.updated", { userId, ...v });
+});
+
+/** Turns a database refusal into a message a person can act on. */
+export function explainDbError(e: unknown): HttpError | null {
+  const { code, constraint } = e as { code?: string; constraint?: string };
+  if (code !== "23505") return null;
+  if (constraint?.includes("slug")) return new HttpError(409, "taken", "That web address is already used by another client");
+  if (constraint?.includes("domain")) return new HttpError(409, "taken", "That domain is already used by another client");
+  if (constraint?.includes("phone")) return new HttpError(409, "taken", "That phone number already has an account");
+  return new HttpError(409, "taken", "That already exists");
+}
+export type { Vertical };
