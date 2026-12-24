@@ -6,9 +6,10 @@ import { VERIFY_SQL, migrate, openDb, seedSample, type Db } from "../src/index.t
 let db: Db, a: string, b: string;
 const op = (tenantId: string) => ({ role: "operator" as const, tenantId });
 const admin = { role: "agency_admin" as const, tenantId: null };
-const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders"];
+const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders",
+  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes"];
 // These may be added to but not rewritten, so an update is refused outright.
-const FIXED = ["daily_briefs", "site_audits"];
+const FIXED = ["daily_briefs", "site_audits", "reward_ledger", "reports", "pos_sales", "cash_closes", "checkins", "progress_notes"];
 
 beforeAll(async () => {
   db = await openDb(process.env.TEST_DATABASE_URL ? { url: process.env.TEST_DATABASE_URL } : {});
@@ -40,6 +41,33 @@ beforeAll(async () => {
       await tx.query("insert into media (tenant_id,kind,width,height,bytes) values ($1,'hero',1,1,'x')", [id]);
       await tx.query("insert into daily_briefs (tenant_id,day,data) values ($1,'2026-01-01','{}')", [id]);
       await tx.query("insert into site_audits (tenant_id,result) values ($1,'{}')", [id]);
+      const add = async (sql: string, more: unknown[] = []) => (await tx.query<{ id: string }>(`${sql} returning id`, [id, ...more]))[0]!.id;
+      await add("insert into source_links (tenant_id,code,label,medium,target) values ($1,'test1','x','qr','site')");
+      await add("insert into coupons (tenant_id,code,label,kind,value) values ($1,'TEST1','x','flat',100)");
+      await add("insert into reward_ledger (tenant_id,lead_id,points,reason,ref) values ($1,$2,1,'x','x')", [l!.id]);
+      const camp = await add("insert into campaigns (tenant_id,name,template) values ($1,'x','x')");
+      await add("insert into campaign_recipients (tenant_id,campaign_id,lead_id) values ($1,$2,$3)", [camp, l!.id]);
+      const seq = await add("insert into sequences (tenant_id,name,steps) values ($1,'x','[1]')");
+      await add("insert into sequence_enrolments (tenant_id,sequence_id,lead_id,next_at) values ($1,$2,$3,now())", [seq, l!.id]);
+      await add("insert into emails (tenant_id,lead_id,to_address,subject,body,token) values ($1,$2,'x','x','x',gen_random_uuid()::text)", [l!.id]);
+      await add("insert into nudges (tenant_id,lead_id,kind,ref,template,due_at) values ($1,$2,'x','x','x',now())", [l!.id]);
+      await add("insert into change_requests (tenant_id,body) values ($1,'x')");
+      const res = await add("insert into resources (tenant_id,node_id,name,kind) values ($1,$2,'x','appointment')", [n!.id]);
+      await add("insert into appointments (tenant_id,node_id,resource_id,day,name,phone,token) values ($1,$2,$3,'2026-01-01','x','x',gen_random_uuid()::text)", [n!.id, res]);
+      await add("insert into memberships (tenant_id,lead_id,plan,price_paise,months,starts_on,expires_on) values ($1,$2,'x',1,1,'2026-01-01','2026-02-01')", [l!.id]);
+      await add("insert into checkins (tenant_id,lead_id,day) values ($1,$2,'2026-01-01')", [l!.id]);
+      await add("insert into progress_notes (tenant_id,lead_id,title) values ($1,$2,'x')", [l!.id]);
+      await add("insert into bills (tenant_id,kind,title,total_paise,token) values ($1,'invoice','x',1,gen_random_uuid()::text)");
+      await add("insert into stock_batches (tenant_id,node_id,item_id,quantity) values ($1,$2,$3,1)", [n!.id, i!.id]);
+      await add("insert into customer_files (tenant_id,kind,mime,bytes) values ($1,'photo','x','x')");
+      await add("insert into connections (tenant_id,provider) values ($1,'google')");
+      await add("insert into google_reviews (tenant_id,google_id,rating,reviewed_at) values ($1,'x',5,now())");
+      await add("insert into google_posts (tenant_id,summary) values ($1,'x')");
+      await add("insert into pos_sales (tenant_id,node_id,provider,external_id,channel,total_paise,sold_at) values ($1,$2,'x','x','other',1,now())", [n!.id]);
+      await add("insert into reports (tenant_id,kind,starts_on,data) values ($1,'weekly','2026-01-05','{}')");
+      await add("insert into call_requests (tenant_id,lead_id,purpose) values ($1,$2,'x')", [l!.id]);
+      await add("insert into shifts (tenant_id,node_id,user_id) values ($1,$2,$3)", [n!.id, u!.id]);
+      await add("insert into cash_closes (tenant_id,node_id,day,expected_paise,counted_paise) values ($1,$2,'2026-01-01',1,1)", [n!.id]);
     }
   });
 });
@@ -68,6 +96,16 @@ describe("each client's data is separate", () => {
   it("cannot erase what was said or reported", async () => {
     for (const t of ["messages", "calls", "reviews", "daily_briefs"]) await expect(db.as(op(a), (tx) => tx.query(`delete from ${t}`)), t).rejects.toThrow(/permission denied/);
     for (const t of FIXED) await expect(db.as(op(a), (tx) => tx.query(`update ${t} set tenant_id = tenant_id`)), t).rejects.toThrow(/permission denied/);
+  });
+  it("the agency's own records are invisible to every client", async () => {
+    await db.system(async (tx) => { await tx.query("insert into prospects (name, source) values ('x','manual')"); await tx.query("insert into agency_settings (data) values ('{}')"); await tx.query("insert into quota_alerts values ($1,'2026-01-01','soft')", [a]); });
+    for (const t of ["prospects", "agency_settings", "quota_alerts"]) { expect(await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`)), t).toHaveLength(0); expect((await db.as(admin, (tx) => tx.query(`select 1 from ${t}`))).length, t).toBeGreaterThan(0); }
+  });
+  it("a campaign cannot be marked for sending unless someone approved it, even as the agency", async () => {
+    await expect(db.as(admin, (tx) => tx.query("update campaigns set status = 'approved' where tenant_id = $1", [a]))).rejects.toThrow(/campaign_needs_approval/);
+  });
+  it("a payment belongs to an order or an invoice, never both and never neither", async () => {
+    await expect(db.as(admin, (tx) => tx.query("insert into payments (tenant_id,provider,provider_order_id,amount_paise) values ($1,'practice','none',1)", [a]))).rejects.toThrow(/payments_one_owner/);
   });
   it("shows nothing when nobody is identified", async () => {
     expect(await db.as({ role: "" as never, tenantId: a }, (tx) => tx.query("select 1 from orders"))).toHaveLength(0);

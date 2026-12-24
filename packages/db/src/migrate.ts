@@ -13,13 +13,13 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
 
 /** Every row should read "ok"; anything else names the problem. */
 export const VERIFY_SQL = `
-with expected(name) as (values ('tenants'),('tenant_users'),('nodes'),('catalog_items'),('node_inventory'),('leads_crm'),('knowledge_chunks'),('orders'),('fulfillments'),('order_events'),('processed_webhooks'),('usage_ledger'),('push_subscriptions'),('audit_log'),('otp_challenges'),('sessions'),('faqs'),('media'),('conversations'),('messages'),('calls'),('followups'),('reviews'),('daily_briefs'),('site_audits'),('payments'),('riders'),('order_counters'),('tenant_secrets'))
+with expected(name) as (values ('tenants'),('tenant_users'),('nodes'),('catalog_items'),('node_inventory'),('leads_crm'),('knowledge_chunks'),('orders'),('fulfillments'),('order_events'),('processed_webhooks'),('usage_ledger'),('push_subscriptions'),('audit_log'),('otp_challenges'),('sessions'),('faqs'),('media'),('conversations'),('messages'),('calls'),('followups'),('reviews'),('daily_briefs'),('site_audits'),('payments'),('riders'),('order_counters'),('tenant_secrets'),('source_links'),('coupons'),('reward_ledger'),('campaigns'),('campaign_recipients'),('sequences'),('sequence_enrolments'),('emails'),('nudges'),('change_requests'),('resources'),('appointments'),('memberships'),('checkins'),('progress_notes'),('bills'),('bill_counters'),('stock_batches'),('customer_files'),('connections'),('google_reviews'),('google_posts'),('pos_sales'),('reports'),('call_requests'),('shifts'),('cash_closes'),('quota_alerts'),('prospects'),('agency_settings'))
 select e.name, case
   when c.oid is null then 'missing table'
   when not c.relrowsecurity then 'row-level security is off'
-  when e.name in ('otp_challenges','sessions','order_counters','tenant_secrets') and has_table_privilege('accelsmb_app', c.oid, 'select') then 'the app role can read secrets'
-  when e.name not in ('otp_challenges','sessions','order_counters','tenant_secrets') and not exists (select 1 from pg_policy p where p.polrelid = c.oid) then 'no access rule'
-  when e.name in ('orders','node_inventory','payments','fulfillments','order_events','riders') and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'outlet_rows' and not p.polpermissive) then 'no outlet rule'
+  when e.name in ('otp_challenges','sessions','order_counters','bill_counters','tenant_secrets') and has_table_privilege('accelsmb_app', c.oid, 'select') then 'the app role can read secrets'
+  when e.name not in ('otp_challenges','sessions','order_counters','bill_counters','tenant_secrets') and not exists (select 1 from pg_policy p where p.polrelid = c.oid) then 'no access rule'
+  when e.name in ('orders','node_inventory','payments','fulfillments','order_events','riders','appointments','resources','stock_batches','pos_sales','shifts','cash_closes') and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'outlet_rows' and not p.polpermissive) then 'no outlet rule'
   else 'ok' end as result
 from expected e left join pg_class c on c.relname = e.name and c.relnamespace = 'public'::regnamespace
 order by e.name`;
