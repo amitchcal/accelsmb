@@ -275,6 +275,12 @@ describe("9 PM summary (ANA-01)", () => {
     expect(h.brief).toMatchObject({ day: today, data: { missedCalls: 2, calls: 3, recovered: 1, reviews: 1, averageRating: 2 } });
   });
   it("lets a scheduler in only with its secret", async () => { expect((await call("POST", "/jobs/run")).status).toBe(403); expect((await call("POST", "/jobs/run", { headers: { "x-accelsmb-secret": "jobs-secret" } })).status).toBe(200); });
+  it("takes another time only on a practice copy, never on a live site", async () => {
+    const odd = () => call("POST", "/jobs/run?at=nonsense", { headers: { "x-accelsmb-secret": "jobs-secret" } });
+    expect((await odd()).status).toBe(400);
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("ACCELSMB_LOCAL", "");
+    try { expect((await odd()).status).toBe(200); } finally { vi.unstubAllEnvs(); }
+  });
 });
 
 describe("website content and audit (WEB-01, WEB-02)", () => {

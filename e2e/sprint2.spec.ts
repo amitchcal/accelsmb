@@ -47,7 +47,7 @@ test("a visitor chats, the owner takes over, and the visitor reads the reply", a
   await expect(box.getByText("This is the manager. How can I help?")).toBeVisible({ timeout: 15_000 });
 
   await owner.getByRole("link", { name: `Visitor ${phoneNo()}` }).click();
-  await owner.getByLabel("Stage").selectOption("won"); await owner.getByRole("button", { name: "Save" }).click();
+  await owner.getByLabel("Stage").selectOption("won"); await owner.getByRole("button", { name: "Save" }).first().click();
   await owner.getByRole("button", { name: "Ask for a review" }).click();
   await expect(owner.getByText("This customer has not agreed to WhatsApp messages")).toBeVisible(); // the box was not ticked
   await noSidewaysScroll(owner); await shot(owner, "customer");
@@ -74,7 +74,7 @@ test("agency changes the look, adds a photo and a question, and runs the audit",
   await page.goto(`/admin/tenants/${id}`);
   const question = `Do you take cards? ${test.info().project.name}`;
   await page.getByRole("button", { name: "Add a question" }).click();
-  await page.getByLabel(/^Question \d+$/).last().fill(question); await page.getByLabel("Answer").last().fill("Yes, cards and UPI.");
+  await page.getByLabel(/^Question \d+$/).last().fill(question); await page.locator("#questions").getByLabel("Answer").last().fill("Yes, cards and UPI.");
   await page.getByRole("button", { name: "Save questions" }).click();
   await expect(page.locator("#questions").getByText("Saved")).toBeVisible();
   await page.getByLabel("Add a photo").setInputFiles("apps/web/public/icon-512.png"); await page.getByLabel("What it shows").fill("The shop sign"); await page.getByLabel("Where").selectOption("hero");

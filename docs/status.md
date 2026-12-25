@@ -26,11 +26,36 @@
 | FC-04 | Built | One-tap stock for all outlets or for one | |
 | FC-05 | Built, test data only | Online payment to the client's own Razorpay account, full refund on refusal or cancellation, cash orders confirmed on WhatsApp | Never run with a Razorpay account, not even in its test mode |
 | FC-06 | Built, partly checked | One path of steps for every order, ringing bell on website and app, promised time, customer messages | The bell rings only while the website or app is open; the sound was not heard by a person |
-| FC-07 | Built, test data only | Rider page by link without a login, live map, 4-digit code or photo, cash to collect. Another delivery company by name and tracking link | Not tried on a real ride; a phone shares its position only while the page is open. A delivery company's own system is Sprint 4 |
-| PAY-01 | Partly built | Razorpay checkout, printable receipt | Dodo, Paddle and Creem for foreign clients; the receipt is saved as PDF through the browser's print window and is not a GST invoice |
+| FC-07 | Built, test data only | Rider page by link without a login, live map, 4-digit code or photo, cash to collect. Another delivery company by name and tracking link | Not tried on a real ride; a phone shares its position only while the page is open. Borzo is built for prepaid orders but never run with a real account |
+| ACQ-01 | Built, test data only | Enquiries from the website form, Meta Lead Ads, Instagram messages and portal emails join one list and get an instant reply | Never run with a Meta account or a real portal email. A portal enquiry is not taken as permission to message |
+| ACQ-02 | Built, test data only | Offers by group, saved WhatsApp texts, STOP, one nudge per person in about 20 hours, 9 am to 9 pm only | Meta must approve the message texts |
+| ACQ-03 | Built, changed on purpose | Message series by WhatsApp and email for people with recorded permission, with an unsubscribe link | No first messages to strangers: WhatsApp and Resend forbid them. Email steps are set up on the website only |
+| ACQ-04 | Built | Tagged links, printable QR codes, WhatsApp links that carry their source | |
+| ACQ-05 | Built, partly | Prospect list with stages, CSV in and out, Google Maps lookup | The lookup needs a Google key. Google's terms do not allow saving or exporting its results |
+| DFY-03 | Built | The client approves each offer; the agency cannot approve its own | |
+| DFY-04 | Built | Change request in writing or voice, answered by the agency | The voice note is played, not written down, without an AI key |
+| WEB-04 | Built, test data only | Google connection, hours, posts, drafted review answers that a person sends | Needs Google's approval for Business Profile access. The exact address for updating hours is not confirmed |
+| BOT-04 | Built, test data only | Appointments, queues, tables, home visits, advances, Google Calendar | Calendar never run with a real Google account |
+| BOT-05 | Built, test data only | Shopping lists, prescriptions, test slips and study questions as pictures, checked by a person | AI reading never run with a real key |
+| VOC-03 | Built, test data only | Order status and bookings by phone, instructions for passing a call to a person | Never run with a real Bolna agent or call transfer |
+| VOC-04 | Built, test data only | Calls out from 9 am to 9 pm, only with recorded permission and no do-not-disturb mark | Never placed a real call. A lawyer or TRAI adviser should confirm the rules |
+| CRM-04 | Built, test data only | Points, friend codes, win-back at 30, 60 and 90 days | Meta must approve the message texts |
+| PAY-01 | Built, partly | Razorpay checkout, estimates, invoices, printable receipt | Dodo, Paddle and Creem are left out: they do not take payments for food or local services. The receipt is saved as PDF by the browser and is not a GST invoice |
+| ANA-02 | Built, test data only | Weekly report on Monday, monthly report, printable | |
+| ANA-03 | Built | Cost and income per client for the agency | Real costs need live accounts |
+| ANA-04 | Built | Customers and sales by source; the first source is kept | |
+| ADM-03 | Built | Agency name, support phone and credit on client websites; warnings at 80% and 100% of the budget | |
+| FC-08 | Built | Club by QR code, single-use welcome code | |
+| FC-09 | Built | Catering estimate on the website, by chat and by phone, turned into an invoice | |
+| FC-10 | Built, test data only | Till sales through one address, apology code, complaint raised after 4 hours | Petpooja and Posist need a small connector and their approval |
+| FC-11 | Built | Outlets side by side, direct sales against delivery apps | |
+| FC-12 | Built, test data only | "Where is my order?" by WhatsApp and phone, only for the number that ordered | Never run with a real call |
+| Business types | Built, test data only | Sweet shop, gym, salon, restaurant, clinic, coaching, lab, grocer and chemist settings and their own tools | |
 
-All other stories are not started. Next is Sprint 4.
+All stories in the blueprint are now built, except the parts named in the last column.
 
-## Order of remaining work
-1. Sprint 4: acquisition, campaigns, Google Business Profile, reports, one delivery company
-2. Other business types
+## Not checked by anyone yet
+A real Android phone or iPhone, Safari, a hosted database, any live outside account, alerts reaching a phone, 4G speed, a real delivery ride, the Hindi, Bengali and Hinglish wording, and the legal pages.
+
+## Left out for now
+Address search on the map, a tool for drawing a delivery area, spoken replies to voice notes, agency screens in other languages.

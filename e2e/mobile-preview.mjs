@@ -7,7 +7,7 @@ const slot = Number(process.env.E2E_SLOT || 0);
 const types = { ".js": "text/javascript", ".html": "text/html", ".png": "image/png", ".ico": "image/x-icon", ".css": "text/css" };
 createServer((req, res) => {
   if (req.url.startsWith("/api/")) {
-    const up = request({ host: "localhost", port: 3100 + slot, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const up = request({ host: "localhost", port: Number(process.env.API_PORT) || 3100 + slot, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
     up.on("error", () => { res.writeHead(502); res.end(); });
     return void req.pipe(up);
   }

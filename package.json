@@ -9,6 +9,8 @@
     "dev": "npm run dev -w @accelsmb/web",
     "build": "npm run build -w @accelsmb/web",
     "start": "npm run start -w @accelsmb/web",
+    "practice": "node scripts/practice.mjs",
+    "event": "node scripts/event.mjs",
     "mobile": "npm run start -w @accelsmb/mobile",
     "db:migrate": "node packages/db/src/cli.ts migrate",
     "db:seed": "node packages/db/src/cli.ts seed",

@@ -47,9 +47,9 @@ test("owner answers a chat and updates the customer in the app", async ({ page }
   const project = test.info().project.name, site = `http://localhost:${3100 + Number(process.env.E2E_SLOT || 0)}`;
   const phone = { android: "9830000081", iphone: "9830000082" }[project]!, visitor = `visitor_${phone}_${"0".repeat(20)}`;
   // A website visitor writes first.
-  const html = await (await page.request.get(`${site}/demo-sweets`)).text(), siteId = /siteId\\?":\\?"([0-9a-f-]{36})/.exec(html)![1]!;
+  const html = await (await page.request.get(`${site}/demo-restaurant`)).text(), siteId = /siteId\\?":\\?"([0-9a-f-]{36})/.exec(html)![1]!;
   for (const [path, data] of [["chat", { visitor, text: "I want to speak to the owner" }], ["chat/contact", { visitor, phone, name: `App visitor ${phone}`, consent: true }]] as const) expect((await page.request.post(`${site}/api/v1/site/${siteId}/${path}`, { data })).status()).toBe(200);
-  await signIn(page, "+916000000031");
+  await signIn(page, "+916000000041");
   await expect(page.getByText("Chats waiting for you")).toBeVisible();
   await page.getByRole("tab", { name: /Inbox/ }).click();
   await page.getByRole("link", { name: new RegExp(`App visitor ${phone}`) }).click();

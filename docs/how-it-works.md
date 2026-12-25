@@ -42,6 +42,26 @@
 
 **Outlets.** Head office sees everything. A person tied to one outlet sees only that outlet's orders, riders and stock, and the database enforces it.
 
+**Bookings.** The customer sees only times that are really free, and the database refuses a second booking for the same time. If an advance is needed, the time is held for 20 minutes. The advance is returned when the booking is cancelled, but not when the customer does not come. A clinic gives queue numbers instead of times.
+
+**Estimates and bills.** The server works out every total. The customer opens a bill by its private link, accepts an estimate, and pays online or by hand. An estimate is valid for 15 days.
+
+**Offers.** The agency prepares an offer and the client approves it. It goes only to people who agreed, never after STOP, between 9 am and 9 pm, and one person gets at most one nudge in about 20 hours.
+
+**Codes and points.** A welcome code works once, for the number it was made for. Points are kept as a list of additions and uses, so the balance can always be explained. Club codes are sent only to the WhatsApp number itself.
+
+**Where customers come from.** Each printed QR code or shared link has a code. The first source is remembered for 30 days on the website and kept with the customer, so reports can show which link brought sales.
+
+**Pictures.** A shopping list, prescription or test slip waits for a person. The AI may suggest what it says, but a prescription order is packed only after a person approves it.
+
+**Stock by batch.** The batch that expires first is used first, and expired stock stops being sold.
+
+**Lab reports.** The patient opens the report with the last four digits of their number. The link lasts 90 days and locks for an hour after five wrong tries.
+
+**Google.** The system can draft answers to reviews and posts, but a person presses the button that publishes them.
+
+**Reports.** A weekly report is written on Monday and a monthly one after each month. Commission saved compares direct sales with what a delivery app would have charged, using the percentage set for the client.
+
 **Timed work.** The blueprint names n8n for this. The program does the work itself, and on a live site any scheduler, n8n included, only has to call one address every minute.
 
-**Practice mode.** Without accounts, WhatsApp messages are stored and marked "Test only, not sent", and a simple word-matcher stands in for the AI. Payments use a practice button and no money moves; the live site never offers that button.
+**Practice mode.** Without accounts, WhatsApp messages are stored and marked "Test only, not sent", and a simple word-matcher stands in for the AI. Payments use a practice button and no money moves; the live site never offers that button. `npm run practice` starts a complete copy this way, and `npm run event` plays the customers' side and moves the clock. The clock can be moved only in a practice copy.

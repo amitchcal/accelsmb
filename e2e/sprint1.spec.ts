@@ -17,7 +17,7 @@ test("agency sees client health, urgent first, and opens a client", async ({ pag
 });
 
 test("agency adds a client, sets hours and a price, and the values survive a reload", async ({ page }) => {
-  const n = { desktop: "71", android: "72", iphone: "73" }[test.info().project.name]!;
+  const n = { desktop: "76", android: "77", iphone: "78" }[test.info().project.name]!;
   await signIn(page, ADMIN);
   await page.getByRole("link", { name: "Add client" }).click();
   await page.getByLabel("Business name").fill(`E2E Clinic ${n}`);

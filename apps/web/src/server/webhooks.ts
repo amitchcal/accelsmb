@@ -7,6 +7,7 @@ import { getDb } from "./db";
 import { HttpError, forbidden } from "./errors";
 import { runJobs } from "./jobs";
 import { businessFacts } from "./knowledge";
+import { isLocal } from "./llm";
 import { confirmByReply, orderNews } from "./orders";
 import { bot } from "./usage";
 import { parseEvents, same, signatureOk } from "./whatsapp";
@@ -99,4 +100,10 @@ export async function voiceBook(req: Request) {
     return { booked: true, with: r.name };
   } catch (e) { if (!(e instanceof HttpError)) throw e; return { booked: false, reason: e.message, freeTimes: (await slots(t.id, r.id, b.day)).slots.slice(0, 6) }; }
 }
-export const jobsNow = (req: Request) => { requireSecret(req, "JOBS_SECRET"); return runJobs(); };
+/** Practice copies may ask for another time with ?at=, to try reminders and reports without waiting. A live site always uses the real time. */
+export const jobsNow = (req: Request) => {
+  requireSecret(req, "JOBS_SECRET");
+  const at = isLocal() ? new URL(req.url).searchParams.get("at") : null, when = at ? new Date(at) : new Date();
+  if (Number.isNaN(when.getTime())) throw new HttpError(400, "invalid", "This is not a time");
+  return runJobs(when);
+};

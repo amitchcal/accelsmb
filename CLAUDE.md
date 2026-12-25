@@ -6,6 +6,7 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 - `packages/core`: shared rules, validation, translations and the API client. Used by website, app and server.
 - `packages/db`: numbered SQL migrations, the database client, sample data.
 - `apps/web`: Next.js website, PWA and the API (`/api/v1`). Client websites are in `src/app/(storefront)`, our own screens in `src/app/(main)`. `apps/mobile`: one Expo app for Android and iPhone.
+- `scripts/practice.mjs` starts a practice copy with samples (`npm run practice`); `scripts/event.mjs` plays WhatsApp, calls and the clock. Test cases for the owner are in `docs/testing`: change them when a screen changes.
 - `archive/first-scaffold`: the earlier demo. Reference only; never import from it.
 
 ## Rules
@@ -23,4 +24,6 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 - Order steps live only in `order-machine.ts`; change a status only through `moveIn` in `order-moves.ts`. Never trust a price, fee or total from a browser.
 - Outlet-owned tables also need the outlet policy (`app_node()`), so branch staff see only their outlet. Client payment keys are stored only through `secrets.ts`.
 - `practice` payments must stay impossible on a live site.
+- Bookings, bills, offers and the other extra tools are listed once in `toolsFor`; website and app both draw from it.
+- Offers need the client's approval and the customer's recorded permission; never add a way around either. No first messages to strangers.
 - No secrets in the repository or in chat.

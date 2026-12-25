@@ -2,30 +2,51 @@
 
 One system for many small-business clients: an agency command center, an owner's website and web app, and one Android and iPhone app.
 
-## Run it on this computer (PowerShell, in this folder)
+## Try it (PowerShell, in this folder)
 
 1. `npm install` (first time only; it can take several minutes)
-2. `npm run dev`
-3. Open http://localhost:3000. The first start takes a little longer while it creates a local database with made-up sample clients.
+2. `npm run practice`
 
-Sign in with a sample number. The 6-digit code is printed in the PowerShell window, not sent to a phone.
+This starts the finished website and the browser copy of the phone app with ten made-up businesses. Nothing is sent to anyone and no money moves. Keep the window open: sign-in codes appear in it.
+
+| What | Address |
+|---|---|
+| Staff sign-in | http://localhost:3000/login |
+| A client's website | http://localhost:3000/demo-biryani |
+| Phone app in the browser | http://localhost:3200 |
+
+| Command | What it does |
+|---|---|
+| `npm run practice -- two` | A fresh start under another name. Nothing is deleted |
+| `npm run practice -- one --wifi` | Lets a phone on the same Wi-Fi open the website |
+| `npm run practice -- one --build` | Builds again first, needed after the program changes |
+| `npm run event` | In a second window: plays a WhatsApp message, a call, or a later time. Shows its own examples |
+
+Sign in with a sample number:
 
 | Number | Who |
 |---|---|
-| 60000 00001 | Agency admin |
+| 60000 00001 | Agency |
 | 60000 00011 | Owner, Demo Biryani House |
 | 60000 00012 | Manager, Demo Biryani House |
-| 60000 00013 | Branch manager, Salt Lake outlet only |
+| 60000 00013 | Branch staff, Salt Lake outlet only |
 | 60000 00021 | Owner, Demo Glow Salon |
 | 60000 00031 | Owner, Demo Mishti Bhandar |
+| 60000 00041 | Owner, Demo Courtyard Kitchen |
+| 60000 00051 | Owner, Demo Para Grocer |
+| 60000 00061 | Owner, Demo Health Chemist |
+| 60000 00071 | Owner, Demo Family Clinic |
+| 60000 00081 | Owner, Demo Strong Gym |
+| 60000 00091 | Owner, Demo Bright Coaching |
+| 60000 00101 | Owner, Demo Care Lab |
 
-**Try the new parts:** open http://localhost:3000/demo-biryani, press **Chat with us** and ask for a price. Then sign in as 60000 00011 and open **Inbox**.
+The test cases, test data and expected results are in `docs/testing`.
 
-**Try an order:** on the same website press **Order online**, choose items, move the map pin to Park Street in Kolkata, and pay with the practice button. No money moves. The owner's screens ring until someone presses **Accept**. Outside the sample opening hours the page says the shop is closed.
+## Work on the program
 
-**Sample data from before Sprint 3** has no second outlet, branch manager, rider or map positions, so ordering cannot be tried with it. To start again with the full samples, stop `npm run dev` and run `Remove-Item -Recurse -Force .data`. This deletes only the local practice database, including anything you typed into it.
+`npm run dev` starts the website for programming, with its own database in `.data`. If that database is older than the ten samples, stop `npm run dev` and run `npm run db:seed` to add the missing ones.
 
-**Phone app:** keep `npm run dev` running, then run `npm run mobile` in a second window. Phone and computer must share the same Wi-Fi.
+For the phone app, keep `npm run dev` running and run `npm run mobile` in a second window. Phone and computer must share the same Wi-Fi.
 
 ## Checks
 
