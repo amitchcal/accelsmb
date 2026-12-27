@@ -50,7 +50,7 @@ export function Discovery() {
 export function Features() {
   const tool = useTool((api, id) => api.switches(id)), { api, id, t, data, busy, run } = tool;
   return (
-    <Page tool={tool}>{data && <><Text style={s.muted}>{t("featuresHelp")}</Text>{SWITCH_GROUPS.map((g) => <View key={g.id} style={{ gap: 12 }}><Head>{t(`swg_${g.id}`)}</Head>{g.keys.map((k) => { const on = data.on.includes(k), needs = SWITCH_NEEDS[k]; return (
+    <Page tool={tool}>{data && <><Text style={s.muted}>{t("featuresHelp")}</Text>{SWITCH_GROUPS.map((g) => ({ ...g, keys: g.keys.filter((k) => !data.closed.includes(k)) })).filter((g) => g.keys.length > 0).map((g) => <View key={g.id} style={{ gap: 12 }}><Head>{t(`swg_${g.id}`)}</Head>{g.keys.map((k) => { const on = data.on.includes(k), needs = SWITCH_NEEDS[k]; return (
       <Card key={k}><Text style={s.strong}>{t(`sw_${k}`)}</Text><Text style={s.muted}>{t(`swh_${k}`)}</Text>{!on && needs && !data.on.includes(needs) && <Text style={s.text}>{t("needsOther")} {t(`sw_${needs}`)}</Text>}
         {on ? <State tone="good">{t("isOn")}</State> : data.asked.includes(k) ? <State tone="wait">{t("asked")}</State> : <Button quiet busy={busy} label={t("askOn")} onPress={() => void run(() => api.askSwitch(id, k))} />}</Card>); })}</View>)}</>}</Page>
   );

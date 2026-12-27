@@ -3,6 +3,7 @@ import type { QuotaLevel } from "./metering.ts";
 import type { Capability, Toggles } from "./rbac.ts";
 import type { Zone } from "./geofence.ts";
 import type { Fulfilment, OrderStatus } from "./order-machine.ts";
+import { contentCalls } from "./content.ts";
 import { growthCalls } from "./growth-api.ts";
 import { reachCalls } from "./reach-api.ts";
 import type { Figures } from "./reach.ts";
@@ -160,6 +161,7 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
     ...growthCalls(call),
     ...reachCalls(call),
+    ...contentCalls(call),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),
   };
 }

@@ -2,9 +2,11 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { DAYS, VERTICAL_PRESETS, formatPaise, textOn } from "@accelsmb/core";
+import { DAYS, ESTIMATE_FEATURES, LANGUAGE_CODES, VERTICAL_PRESETS, formatPaise, textOn } from "@accelsmb/core";
 import { hoursLines } from "./knowledge";
 import { appUrl, siteUrl } from "./site-url";
+import { bookingChoices } from "./bookings";
+import { contentPicture, livePages, type LivePage } from "./pages";
 import { getSite, type Site } from "./site";
 
 const load = cache(getSite);
@@ -40,6 +42,32 @@ export function pageMeta({ site, url }: { site: Site; url: string }, path = "", 
   };
 }
 
+/** A page about one subject: its own title, description, address and photo. */
+export function articleMeta(f: { site: Site; url: string }, p: LivePage): Metadata {
+  const meta = pageMeta(f, p.path, p.title, p.description);
+  // Each language version names all the others and itself, so that a search shows people the one they read.
+  const own = p.versions.find((v) => v.locale === f.site.locale) ?? p.versions[0], languages = p.versions.length > 1 ? { languages: { ...Object.fromEntries(p.versions.map((v) => [LANGUAGE_CODES[v.locale], `${f.url}${v.path}`])), "x-default": `${f.url}${own!.path}` } } : {};
+  return { ...meta, alternates: { ...meta.alternates, ...languages }, openGraph: { ...meta.openGraph, type: "article", publishedTime: p.firstAt, modifiedTime: p.at, ...(p.photo ? { images: [{ url: contentPicture(p.photo.id), width: p.photo.width, height: p.photo.height, alt: p.photo.alt }] } : {}) } as Metadata["openGraph"] };
+}
+/** The same title, dates, author and photo that the reader sees. */
+export function articleData(s: Site, url: string, p: LivePage): string {
+  const business = { "@type": VERTICAL_PRESETS[s.vertical].schemaType, "@id": `${url}#business`, name: s.name, url, ...(s.profile.phone ? { telephone: s.profile.phone } : {}), ...(p.area ? { areaServed: { "@type": "Place", name: p.area.name } } : {}) };
+  const article = p.kind === "article" ? [{ "@type": "Article", headline: p.title, inLanguage: LANGUAGE_CODES[p.locale], description: p.description, mainEntityOfPage: `${url}${p.path}`, datePublished: p.firstAt, dateModified: p.at, ...(p.photo ? { image: `${appUrl()}${contentPicture(p.photo.id)}` } : {}), author: p.author ? { "@type": "Person", name: p.author } : { "@id": `${url}#business` }, publisher: { "@id": `${url}#business` } }] : [];
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": [business, ...article] }).replace(/</g, "\\u003c");
+}
+/** One entry for each page: in the language of the website, or in the first language it has. The page itself leads to the others. */
+export const oncePerPage = (s: Pick<Site, "locale">, pages: LivePage[]) => pages.filter((p) => p.path === (p.versions.find((v) => v.locale === s.locale) ?? p.versions[0])?.path);
+/** What this client's website has besides the home page, for links and the sitemap. */
+export async function siteParts(s: Site) {
+  const pages = await livePages(s), estimates = s.modules.bills && ESTIMATE_FEATURES.some((f) => s.features.includes(f));
+  return { articles: pages.filter((p) => p.kind === "article"), areas: pages.filter((p) => p.kind === "area"), canBook: (await bookingChoices(s.id)).length > 0, estimates };
+}
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+export async function sitemap(s: Site, url: string): Promise<string> {
+  const { articles, areas, canBook, estimates } = await siteParts(s), at = (path: string, day = "") => `<url><loc>${xml(url + path)}</loc>${day && `<lastmod>${day}</lastmod>`}</url>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[at("", s.updatedAt), s.modules.ordering && at("/order"), canBook && at("/book"), estimates && at("/estimate"), s.modules.club && at("/club"), articles.length > 0 && at("/articles"), areas.length > 0 && at("/areas"), ...[...articles, ...areas].map((p) => at(p.path, p.at)), at("/privacy"), at("/terms")].filter(Boolean).join("")}</urlset>\n`;
+}
+
 const LONG_DAY = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 /** What search engines and AI assistants read. Every fact here is also visible on the page. */
 export function structuredData(s: Site, url: string): string {
@@ -57,9 +85,10 @@ export function structuredData(s: Site, url: string): string {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [business, ...faq] }).replace(/</g, "\\u003c");
 }
 /** The same facts as plain text, for AI assistants that look for /llms.txt. */
-export function llmsText(s: Site, url: string): string {
+export async function llmsText(s: Site, url: string): Promise<string> {
+  const { articles, areas } = await siteParts(s), links = (l: LivePage[]) => l.map((p) => `[${p.title}](${url}${p.path}): ${p.description}`);
   const p = s.profile, part = (title: string, lines: string[]) => (lines.length ? `\n## ${title}\n\n${lines.map((l) => `- ${l.replace(/\s+/g, " ")}`).join("\n")}\n` : "");
   return `# ${s.name}\n\n> ${siteDescription(s)}\n` +
     part("Contact", [`Website: ${url}`, ...(p.phone ? [`Phone: ${p.phone}`] : []), ...(p.whatsapp ? [`WhatsApp: ${p.whatsapp}`] : []), ...(p.address || p.city ? [`Address: ${[p.address, p.city].filter(Boolean).join(", ")}`] : [])]) +
-    part("Areas served", p.areas) + part("Opening hours", hoursLines(p)) + part("Prices", s.items.map((i) => `${i.name} (${i.category})${i.pricePaise ? `: ${formatPaise(i.pricePaise)}` : ""}`)) + part("Questions", s.faqs.map((f) => `${f.question} ${f.answer}`));
+    part("Areas served", [...p.areas, ...links(areas)]) + part("Opening hours", hoursLines(p)) + part("Prices", s.items.map((i) => `${i.name} (${i.category})${i.pricePaise ? `: ${formatPaise(i.pricePaise)}` : ""}`)) + part("Questions", s.faqs.map((f) => `${f.question} ${f.answer}`)) + part("Articles", links(articles));
 }

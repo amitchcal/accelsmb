@@ -59,7 +59,7 @@ describe("where customers come from (ACQ-03, ACQ-04)", () => {
     const went = await follow(T.biryani!, "", link.code);
     expect(went!.to).toContain("/order");
     const o = await order("biryani"), p = phone();
-    const r = await ok<{ token: string }>(call("POST", site("biryani", "/orders"), { headers: { cookie: went!.cookie.split(";")[0]! }, body: { ...(JSON.parse(JSON.stringify({ items: o.q.lines.map((l) => ({ id: l.id, qty: l.qty })) }))), fulfilment: "delivery", place: PLACE, name: "Asha", phone: p, address: "5 Sample Lane", payment: "prepaid", key: `key_${String(++n).padStart(20, "0")}`, expectedTotalPaise: o.q.totalPaise } }));
+    const r = await ok<{ token: string }>(call("POST", site("biryani", "/orders"), { headers: { cookie: went!.cookies[0]!.split(";")[0]! }, body: { ...(JSON.parse(JSON.stringify({ items: o.q.lines.map((l) => ({ id: l.id, qty: l.qty })) }))), fulfilment: "delivery", place: PLACE, name: "Asha", phone: p, address: "5 Sample Lane", payment: "prepaid", key: `key_${String(++n).padStart(20, "0")}`, expectedTotalPaise: o.q.totalPaise } }));
     expect((await sql("select medium from orders where token = $1", [r.token]))[0]).toEqual({ medium: "qr" });
     expect((await sql("select medium from leads_crm where phone = $1", [p]))[0]).toEqual({ medium: "qr" });
     expect((await get<SourceLink[]>(FOOD, "biryani", "/links")).find((l) => l.id === id)).toMatchObject({ visits: 1, leads: 1 });
@@ -262,6 +262,8 @@ describe("stock, sizes, preorders and members (business types)", () => {
 
 describe("Google, calls, courier (WEB-04, VOC-04, 3PL)", () => {
   it("drafts replies and marks them as tests while Google is not connected", async () => {
+    // A client who plans Google posts in the content calendar cannot post from here (ORG-12).
+    await sql(`update tenants set modules = modules || '{"content_google_posts":false}' where slug = 'demo-biryani'`);
     const v = await get<GoogleView>(FOOD, "biryani", "/google"); expect(v.connected).toBe(false); expect(v.reviews.length).toBe(2);
     await post(FOOD, "biryani", `/google/reviews/${v.reviews[0]!.id}/reply`, { reply: "Thank you very much." }); const { id } = await post(FOOD, "biryani", "/google/posts", { summary: "Fresh biryani all week long." }); await post(FOOD, "biryani", `/google/posts/${id}/publish`);
     const after = await get<GoogleView>(FOOD, "biryani", "/google"); expect(after.reviews.find((r) => r.id === v.reviews[0]!.id)!.status).toBe("test"); expect(after.posts.find((x) => x.id === id)!.status).toBe("test");

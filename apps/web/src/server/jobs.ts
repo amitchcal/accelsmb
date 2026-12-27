@@ -11,6 +11,9 @@ import { syncGoogle } from "./google";
 import { alertAgency, quotaAlerts, writeReports } from "./insights";
 import { isLocal } from "./llm";
 import { dueNudges, planNudges, sendNudge } from "./nudges";
+import { askForPhotos } from "./photos";
+import { duePosts, sendDue } from "./posting";
+import { dueSearch, readSearch } from "./search";
 import { moveIn, publish } from "./order-moves";
 import { dueCalls, makeCall } from "./outcalls";
 import { checkPayment, refundDue } from "./payments";
@@ -50,7 +53,7 @@ const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d
 /** Work that happens on time rather than on a click. Safe to run as often as you like, and from two places at once. */
 export async function runJobs(now = new Date()): Promise<Record<string, number>> {
   const db = await getDb();
-  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0, nudges: 0, planned: 0, campaigns: 0, steps: 0, emails: 0, calls: 0, reports: 0, quota: 0, google: 0, unpaid: 0, complaints: 0, stock: 0, letters: 0, answers: 0, followUps: 0 };
+  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0, nudges: 0, planned: 0, campaigns: 0, steps: 0, emails: 0, calls: 0, reports: 0, quota: 0, photos: 0, posts: 0, search: 0, google: 0, unpaid: 0, complaints: 0, stock: 0, letters: 0, answers: 0, followUps: 0 };
   const each = async <T extends { tenantId: string }>(rows: T[], count: keyof typeof done, work: (r: T) => Promise<unknown>) => {
     for (const r of rows) try { if ((await work(r)) !== false) done[count]++; } catch (e) { console.error(`Job ${count} failed`, e); }
   };
@@ -121,7 +124,7 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
   return done;
 }
 
-type Done = Record<"nudges" | "planned" | "campaigns" | "steps" | "emails" | "calls" | "reports" | "quota" | "google" | "unpaid" | "complaints" | "stock" | "letters" | "answers" | "followUps", number>;
+type Done = Record<"nudges" | "planned" | "campaigns" | "steps" | "emails" | "calls" | "reports" | "quota" | "photos" | "posts" | "search" | "google" | "unpaid" | "complaints" | "stock" | "letters" | "answers" | "followUps", number>;
 type Job = { id: string; tenantId: string };
 /** Reminders, campaigns, reports and the rest. Each part looks after itself, so one that fails never holds up the others. */
 async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Done, work: (r: Job) => Promise<unknown>) => Promise<void>, list: (sql: string, params?: unknown[]) => Promise<Job[]>, live: string) {
@@ -142,6 +145,10 @@ async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Do
   await part("emails", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from emails x ${live} where x.status = 'queued' order by x.created_at limit 100`), "emails", (r) => sendEmail(r.tenantId, r.id)));
   await part("calls", async () => each(await dueCalls(now), "calls", (r) => makeCall(r.tenantId, r.id, now)));
   if (hour >= 9) await part("reports", async () => { for (const c of await withReports()) await part("reports", async () => { done.reports += await writeReports(c.tenantId, now); }); });
+  if (hour >= 10) await part("photos", async () => each(await list("select id, id as \"tenantId\" from tenants where status <> 'suspended' and modules->>'content' = 'true' order by id"), "photos", (r) => askForPhotos(r.tenantId, now)));
+  if (hour >= 10) await part("posts", async () => each(await duePosts(now), "posts", (r) => sendDue(r.tenantId, r.id)));
+  // Once a day is enough: Google adds one day at a time.
+  if (hour >= 6) await part("search", async () => each(await dueSearch(now), "search", (r) => readSearch(r.tenantId, now)));
   await part("quota", async () => { for (const q of await quotaAlerts()) { done.quota++; await alertAgency(q.level === "hard" ? `${q.name}: monthly budget is used up` : `${q.name}: 80% of the monthly budget is used`, "", `/admin/tenants/${q.tenantId}`); } });
   // A complaint nobody closed in four hours goes to head office once more, and to the agency (FC-10).
   await part("complaints", async () => {

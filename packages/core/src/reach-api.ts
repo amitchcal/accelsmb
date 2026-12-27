@@ -30,6 +30,6 @@ export const reachCalls = (call: Call) => {
     warmup: (id: string, step: "start" | "finish") => call<Ok>("POST", t(id, "/outreach-mailbox/warmup"), { step }),
     prospectAudits: (prospect: string) => call<ProspectAudit[]>("GET", `/prospects/${prospect}/audits`),
     auditProspect: (prospect: string, v: unknown) => call<ProspectAudit>("POST", `/prospects/${prospect}/audits`, v),
-    visit: (site: string, v: { ref: string; source: string; medium: string }) => call<Ok>("POST", `/site/${site}/visit`, v),
+    visit: (site: string, v: { ref?: string; source?: string; medium?: string; path?: string; again?: boolean }) => call<Ok>("POST", `/site/${site}/visit`, v),
   };
 };

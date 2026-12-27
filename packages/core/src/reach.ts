@@ -19,12 +19,12 @@ export const webAddress = (v: string): string | null => { const r = web.safePars
 
 // ---- Switches (OWN-03)
 export const askSwitchSchema = z.object({ key: z.enum(SWITCH_KEYS as [SwitchKey, ...SwitchKey[]]) });
-export interface SwitchesView { /** What is set. */ set: SwitchKey[]; /** What works, once dependencies are counted. */ on: SwitchKey[]; usual: SwitchKey[]; asked: SwitchKey[]; /** Only the agency sees who changed what. */ changes: { key: SwitchKey; on: boolean; by: string; at: string }[] }
+export interface SwitchesView { /** What is set. */ set: SwitchKey[]; /** What works, once dependencies are counted. */ on: SwitchKey[]; usual: SwitchKey[]; asked: SwitchKey[]; /** Not offered to this kind of business. */ closed: SwitchKey[]; /** Only the agency sees who changed what. */ changes: { key: SwitchKey; on: boolean; by: string; at: string }[] }
 
 // ---- How a visitor arrived (GET-02)
 export const VISIT_MEDIUMS = ["maps", "search", "ai", "ads", "qr", "cold", "referral", "social", "website", "other"] as const satisfies readonly Medium[];
 export type VisitMedium = (typeof VISIT_MEDIUMS)[number];
-export const visitSchema = z.object({ ref: z.string().max(1000).default(""), source: z.string().max(100).default(""), medium: z.string().max(100).default("") });
+export const visitSchema = z.object({ ref: z.string().max(1000).default(""), source: z.string().max(100).default(""), medium: z.string().max(100).default(""), /** Which page of the website. */ path: z.string().max(300).default(""), /** A further page in the same visit: the source is counted already. */ again: z.boolean().default(false) });
 const AI = /(^|\.)(chatgpt\.com|chat\.openai\.com|openai\.com|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com|claude\.ai|meta\.ai|grok\.com|you\.com)$/;
 const SEARCH = /(^|\.)(google\.[a-z.]{2,6}|bing\.com|duckduckgo\.com|search\.yahoo\.com|ecosia\.org|search\.brave\.com|yandex\.(com|ru))$/;
 const SOCIAL = /(^|\.)(facebook\.com|instagram\.com|youtube\.com|linkedin\.com|x\.com|twitter\.com|t\.co|threads\.net|whatsapp\.com|wa\.me|pinterest\.[a-z.]{2,6})$/;
@@ -42,6 +42,8 @@ export function classifyVisit(v: { ref: string; source: string; medium: string }
   if (host === ownHost.replace(/^www\./, "")) return null;
   if (host.startsWith("maps.google.") || (/(^|\.)google\./.test(host) && new URL(v.ref).pathname.startsWith("/maps"))) return "maps";
   if (AI.test(host)) return "ai";
+  // Gmail, Docs and the like are Google too, but nobody searched there.
+  if (/^(mail|docs|drive|accounts|business|ads|classroom|calendar|meet|chat)\.google\./.test(host)) return "other";
   if (SEARCH.test(host)) return "search";
   if (SOCIAL.test(host)) return "social";
   return "website";

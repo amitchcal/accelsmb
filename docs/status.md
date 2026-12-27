@@ -34,6 +34,22 @@
 | ACQ-05 | Built, partly | Prospect list with stages, CSV in and out, Google Maps lookup | The lookup needs a Google key. Google's terms do not allow saving or exporting its results |
 | DFY-03 | Built | The client approves each offer; the agency cannot approve its own | |
 | DFY-04 | Built | Change request in writing or voice, answered by the agency | The voice note is played, not written down, without an AI key |
+| ORG-01 | Built | Six switches for content on the client's page, each a part that waits for the content calendar; off for every new client | Clinics, pharmacies and labs are not offered them |
+| ORG-02 | Built | A switched-off part disappears from screens and website, and the server refuses it; nothing saved is deleted | |
+| ORG-03 | Built | Content calendar per client, and one view of what is late or waiting across all clients | |
+| ORG-04 | Built, test data only | Drafts from saved details and typed notes; wrong prices, offers and times are stopped; AI use is charged and stops with the budget | AI writing never run with a real Gemini key. Amounts written out in words are not found |
+| ORG-05 | Built | The client opens and approves, one or several, on the website and in the phone app | |
+| ORG-06 | Built | Copy the words, download the photo as JPEG, mark as posted with a link | In the phone app the words can be shared but the photo is downloaded from the website |
+| ORG-07 | Built | Articles on the client's website with their own address, description, photo, date and author; prices follow the catalogue; sitemap, home page links and take-down | Needs the client's own domain. No AI writing with a real key |
+| ORG-08 | Built | Area pages, allowed only where an outlet, delivery or home visits reach; three facts of their own; copies are stopped | The map was not seen with its pictures here, because the map server could not be reached |
+| ORG-09 | Built | First page of each new enquiry, "Search" as a source, and visits, enquiries, orders and sales for each piece in the weekly and monthly reports | A post without its own link is shown as not traceable |
+| ORG-10 | Built | Weekly photo request, permission, agreement of people in the photo, labels, location removed | The camera in the phone app was not tried on a real phone |
+| ORG-11 | Partly built | Approved posts to a connected Instagram account or Facebook Page: once each, by a person or by itself from 10 am on the day, up to ten photos, failures with their reason, the ready-to-post pack as the way out | Not connected to Meta. Tried only against a stand-in. The client's own sign-in with Meta waits for Meta's approval of the app. Stories are posted by hand |
+| ORG-12 | Built | The weekly Google draft and Google posts in the same calendar and approval; one idea for several places, each with its own words; earlier posts stay on the Google screen | Not sent to a real Google profile |
+| ORG-13 | Partly built | Daily reading of Google Search, kept day by day; screen with searches, views, clicks and position for each page, and pages seen often but rarely opened | Only made-up figures, marked as such. Needs the client's domain in Search Console and read-only permission |
+| ORG-14 | Built | Languages chosen for each client; each language version has its own address and names the others; a named reader checks Hindi and Bengali before the client sees them | No real reader has used it. No AI writing with a real key |
+| ORG-15 | Partly built, switched off | Claims are stopped in four languages; prescription medicines too; only the named reviewer can approve | The list of claims is a proposal. Content stays off for clinics, pharmacies and labs until a lawyer has confirmed it |
+| ORG-16 | Built | Subjects customers ask about in chats, counted by people, with no message, name or number; one step to plan an answer | Works from known words in four languages. Phone calls are not read |
 | WEB-04 | Built, test data only | Google connection, hours, posts, drafted review answers that a person sends | Needs Google's approval for Business Profile access. The exact address for updating hours is not confirmed |
 | BOT-04 | Built, test data only | Appointments, queues, tables, home visits, advances, Google Calendar | Calendar never run with a real Google account |
 | BOT-05 | Built, test data only | Shopping lists, prescriptions, test slips and study questions as pictures, checked by a person | AI reading never run with a real key |

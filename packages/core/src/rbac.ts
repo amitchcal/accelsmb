@@ -11,7 +11,7 @@ export type Capability =
   | "staff.view" | "staff.manage"
   | "inbox.use" | "crm.use" | "orders.manage"
   | "bookings.manage" | "bills.manage" | "staffday.use" | "support.use"
-  | "campaigns.approve" | "reports.view" | "google.use" | "corporate.use"
+  | "campaigns.approve" | "reports.view" | "google.use" | "corporate.use" | "content.prepare"
   | "broadcast.send" | "analytics.view";
 
 export interface Principal {
@@ -33,13 +33,13 @@ const SHOP: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inb
 /** A manager does all of that and also deals with Google, companies and us. */
 const MANAGER: Capability[] = [...SHOP, "google.use", "support.use", "corporate.use"];
 /** Decisions for the whole business. Someone tied to one outlet does not make them. */
-const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "analytics.view", "google.use", "corporate.use", "bills.manage", "broadcast.send"];
+const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "analytics.view", "google.use", "corporate.use", "bills.manage", "broadcast.send", "content.prepare"];
 /** Our own work, which no client sees, not even the owner. */
 const AGENCY_ONLY: Capability[] = ["tenants.manage", "health.view"];
 
 const TOGGLE_GRANTS: Record<Toggle, Capability[]> = {
   can_edit_catalog: ["catalog.edit"],
-  can_send_broadcast: ["broadcast.send", "campaigns.approve"],
+  can_send_broadcast: ["broadcast.send", "campaigns.approve", "content.prepare"],
   can_view_analytics: ["analytics.view", "reports.view"],
   can_manage_staff: ["staff.view", "staff.manage"],
 };
@@ -47,8 +47,8 @@ const TOGGLE_GRANTS: Record<Toggle, Capability[]> = {
 export function can(p: Pick<Principal, "role" | "toggles"> & { nodeId?: string | null }, cap: Capability): boolean {
   if (p.role === "agency_admin") return true;
   if (AGENCY_ONLY.includes(cap)) return false;
-  // The owner is never tied to one outlet and has the whole business.
-  if (p.role === "owner") return true;
+  // The owner is never tied to one outlet and has the whole business. Posts are the one exception: someone else prepares them, so that the owner reads only checked words before saying yes (ORG-04).
+  if (p.role === "owner") return cap !== "content.prepare";
   if (p.nodeId && HEAD_OFFICE.includes(cap)) return false;
   if ((p.role === "delegated_manager" ? MANAGER : SHOP).includes(cap)) return true;
   // The four toggles belong to delegated managers only; an operator row carrying one gains nothing.

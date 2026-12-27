@@ -2,9 +2,9 @@ import type { Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { htmlLang, textOn } from "@accelsmb/core";
 import { findSite } from "@/server/storefront";
+import { Visit } from "./visit";
 import { siteFontClass } from "../../fonts";
 import "../../globals.css";
-import { Visit } from "./visit";
 
 export const dynamic = "force-dynamic"; // prices, stock and "open now" are always current
 type Props = { params: Promise<{ tenant: string }> };

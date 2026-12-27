@@ -1,17 +1,18 @@
 import {
-  VERTICAL_PRESETS, brandSchema, can, canManageRole, detailsSchema, profileSchema, quota, TOGGLES,
+  VERTICAL_PRESETS, brandSchema, can, canManageRole, contentAllowed, detailsSchema, profileSchema, quota, TOGGLES,
   type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type BriefData, type FeatureChanges, type Figures, type ModuleFlags, type ProspectAnswers, type Toggles, type Vertical,
   catalogItemSchema, createStaffSchema, createTenantSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema,
 } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
+import { tenantOf } from "./common";
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { saveSwitches, withSwitches } from "./switches";
 import { IN_STOCK } from "./usage";
 
 type In<S extends z.ZodType> = z.output<S>;
-const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use", "corporate.use"];
+const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use", "corporate.use", "content.prepare"];
 /** Start of a day or month on the Indian calendar, whatever the server's own time zone. */
 const ist = (unit: "day" | "month") => `(date_trunc('${unit}', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 const SUMMARY = `t.id, t.slug, t.name, t.vertical, t.status, t.custom_domain as "customDomain"`;
@@ -111,6 +112,7 @@ export const updateTenant = (who: Principal, id: string, v: In<typeof updateTena
   if (s.sql && !(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
   if (s.sql) await audit(tx, who, id, "tenant.updated", { ...v, modules: undefined, features: undefined });
   if (v.modules || v.features) await saveSwitches(tx, who, id, v);
+  if (v.modules || v.vertical) { const t = await tenantOf(tx, id).catch(() => null); if (t?.modules.content && !contentAllowed(t.vertical)) throw new HttpError(409, "not_set_up", "Content stays off for clinics, pharmacies and labs until health claims can be checked"); }
 });
 
 export const saveProfile = (who: Principal, id: string, v: In<typeof profileSchema>) => as(who, async (tx) => {

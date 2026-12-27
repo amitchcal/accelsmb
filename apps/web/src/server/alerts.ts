@@ -3,7 +3,7 @@ import { getDb } from "./db";
 import { deliverPush } from "./push";
 
 /** Some news is not for the person in the shop: only people with this permission get it. */
-const FOR: Partial<Record<MessageKey, Capability>> = { dailyBrief: "reports.view", alertWeekly: "reports.view", alertMonthly: "reports.view", alertCampaign: "campaigns.approve", alertRequest: "support.use", alertCompanies: "corporate.use", alertOutreach: "corporate.use", alertEstimate: "bills.manage", alertAccepted: "bills.manage", alertDeclined: "bills.manage" };
+const FOR: Partial<Record<MessageKey, Capability>> = { dailyBrief: "reports.view", alertWeekly: "reports.view", alertMonthly: "reports.view", alertCampaign: "campaigns.approve", alertContent: "campaigns.approve", alertPhotos: "campaigns.approve", alertRequest: "support.use", alertCompanies: "corporate.use", alertOutreach: "corporate.use", alertEstimate: "bills.manage", alertAccepted: "bills.manage", alertDeclined: "bills.manage" };
 
 /** Tells everyone in a business who turned alerts on and may see this, each in their own language. Never fails the work that caused it. */
 export async function alertBusiness(tenantId: string, title: MessageKey, body: string, url: string, outletId: string | null = null): Promise<void> {

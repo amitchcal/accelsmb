@@ -12,7 +12,7 @@ export default async function Privacy({ params }: Props) {
       <h2 className={h}>Who sees it</h2>
       <p>Our own staff, and AccelSMB, the company that runs this website and chat for us. An AI service reads messages and voice notes to prepare replies. WhatsApp messages also pass through Meta. We do not sell your details.</p>
       <h2 className={h}>On your device</h2>
-      <p>If you use the chat, your browser keeps one random code so that you can come back to the same conversation. We do not use advertising trackers on this website.</p>
+      <p>If you use the chat, your browser keeps one random code so that you can come back to the same conversation. For 30 days it also remembers which page or link first brought you here, so that we know what helps people find us; this is kept with your details only if you then write to us, order or book. We do not use advertising trackers on this website.</p>
       <h2 className={h}>Messages from us</h2>
       <p>If you write to us on WhatsApp, or tick the box in the website chat, we may message you about your enquiry and ask how we did. Reply STOP at any time and these messages end.</p>
       <h2 className={h}>See, correct or remove your details</h2>

@@ -82,7 +82,7 @@ export function Features({ ctx }: { ctx: Ctx }) {
   const { t, data, note, busy, run } = useTool(ctx, () => api.switches(ctx.tenantId), [ctx.tenantId]);
   return (
     <Page title={t("featuresTitle")} note={note} loading={!data} t={t}>{data && <><p className="text-muted">{t("featuresHelp")}</p>
-      {SWITCH_GROUPS.map((g) => <section key={g.id} className="panel p-5"><h2 className="text-xl font-bold">{t(`swg_${g.id}`)}</h2><ul className="mt-2 divide-y divide-line">{g.keys.map((k) => { const on = data.on.includes(k), needs = SWITCH_NEEDS[k]; return (
+      {SWITCH_GROUPS.map((g) => ({ ...g, keys: g.keys.filter((k) => !data.closed.includes(k)) })).filter((g) => g.keys.length > 0).map((g) => <section key={g.id} className="panel p-5"><h2 className="text-xl font-bold">{t(`swg_${g.id}`)}</h2><ul className="mt-2 divide-y divide-line">{g.keys.map((k) => { const on = data.on.includes(k), needs = SWITCH_NEEDS[k]; return (
         <li key={k} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="min-w-0 flex-1 basis-56"><p className="font-semibold">{t(`sw_${k}`)}</p><p className="text-muted">{t(`swh_${k}`)}</p>{!on && needs && !data.on.includes(needs) && <p className="text-sm">{t("needsOther")} {t(`sw_${needs}`)}</p>}</div>
           {on ? <Tag tone="good">{t("isOn")}</Tag> : data.asked.includes(k) ? <Tag tone="wait">{t("asked")}</Tag> : ctx.agency ? <Tag>{t("isOff")}</Tag> : <button type="button" className="btn-quiet" disabled={busy} aria-label={`${t("askOn")}: ${t(`sw_${k}`)}`} onClick={() => void run(() => api.askSwitch(ctx.tenantId, k))}>{t("askOn")}</button>}</li>); })}</ul></section>)}</>}</Page>
   );

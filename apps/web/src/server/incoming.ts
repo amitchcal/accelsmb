@@ -42,7 +42,7 @@ export async function formLead(id: string, v: z.output<typeof incomingLeadSchema
     const [n] = await tx.query<{ all: number }>("select count(*)::int as all from leads_crm where tenant_id = $1 and source = 'website' and created_at > now() - interval '10 minutes'", [id]);
     if (n!.all >= 60) throw new HttpError(429, "rate_limited", "Please try again in a few minutes");
   });
-  await takeLead(id, { source: "website", phone: v.phone, name: v.name, message: v.message, email: v.email, consent: v.consent, link: link ?? v.link ?? null, eventId: "" });
+  await takeLead(id, { source: "website", phone: v.phone, name: v.name, message: v.message, email: v.email, consent: v.consent, link: v.link && (!link || link.startsWith("~")) ? `${v.link}${link ?? ""}` : link, eventId: "" });
 }
 /** Claims an event id. False when it was handled before. */
 const first = async (provider: string, eventId: string, tenantId: string) => (await (await getDb()).system((tx) => tx.query("insert into processed_webhooks (provider, event_id, tenant_id) values ($1,$2,$3) on conflict do nothing returning event_id", [provider, eventId.slice(0, 200), tenantId]))).length > 0;

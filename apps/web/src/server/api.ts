@@ -1,6 +1,7 @@
 import {
   addFoundSchema, askSwitchSchema, baselineSchema, detailsSchema, finderSchema, mailboxSchema, organisationSchema, outreachMoveSchema, outreachSchema, prospectAuditSchema, searchCheckSchema, touchSchema, updateOrganisationSchema, visitSchema, warmupSchema,
   agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
+  contentPhotoSchema, contentSchema, contentSettingsSchema, copyContentSchema, dropPhotoSchema, readContentSchema, sharePhotoSchema, decideContentSchema, openContentSchema, postedSchema, updateContentSchema,
   acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
 } from "@accelsmb/core";
@@ -15,6 +16,12 @@ import * as batches from "./batches";
 import * as bills from "./bills";
 import * as bookings from "./bookings";
 import * as campaigns from "./campaigns";
+import * as content from "./content";
+import { contentTopics, copyContent, readContent, saveSettings } from "./content-family";
+import { pushContent } from "./posting";
+import { searchView } from "./search";
+import { publicPhoto } from "./pages";
+import * as photos from "./photos";
 import * as courier from "./courier";
 import * as email from "./email";
 import * as files from "./files";
@@ -139,6 +146,32 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/campaigns/audience", "broadcast.send", segmentSchema, ({ who, params, body }) => campaigns.countPeople(who, params.tenant!, body)),
   route("POST", "/tenants/:tenant/campaigns/:campaign/decide", "campaigns.approve", decideSchema, ({ who, params, body }) => campaigns.decideCampaign(who, params.tenant!, params.campaign!, body)),
   route("POST", "/tenants/:tenant/campaigns/:campaign/cancel", "broadcast.send", null, ({ who, params }) => campaigns.cancelCampaign(who, params.tenant!, params.campaign!)),
+  // Organic content: whoever may prepare offers prepares it, and only the client approves it.
+  route("GET", "/content", "tenants.manage", null, ({ who }) => content.allContent(who)),
+  route("GET", "/tenants/:tenant/content", "campaigns.approve", null, ({ who, params }) => content.contentView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/content", "content.prepare", contentSchema, ({ who, params, body }) => content.addContent(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/content/decide", "campaigns.approve", decideContentSchema, ({ who, params, body }) => content.decideContent(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/content/photos", "campaigns.approve", sharePhotoSchema, ({ who, params, body }) => photos.sharePhoto(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/content/photos/:photo", "campaigns.approve", null, ({ who, params }) => photos.sharedPhoto(who, params.tenant!, params.photo!)),
+  route("POST", "/tenants/:tenant/content/photos/:photo/remove", "campaigns.approve", null, ({ who, params }) => photos.removePhoto(who, params.tenant!, params.photo!)),
+  route("PUT", "/tenants/:tenant/content/settings", "tenants.manage", contentSettingsSchema, ({ who, params, body }) => saveSettings(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/content/topics", "content.prepare", null, ({ who, params }) => contentTopics(who, params.tenant!)),
+  route("GET", "/tenants/:tenant/content/search", "campaigns.approve", null, ({ who, params }) => searchView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/content/:piece/copy", "content.prepare", copyContentSchema, ({ who, params, body }) => copyContent(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/read", "content.prepare", readContentSchema, ({ who, params, body }) => readContent(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/push", "content.prepare", null, ({ who, params }) => pushContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/link", "content.prepare", null, ({ who, params }) => content.linkContent(who, params.tenant!, params.piece!)),
+  route("PATCH", "/tenants/:tenant/content/:piece", "content.prepare", updateContentSchema, ({ who, params, body }) => content.editContent(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/write", "content.prepare", null, ({ who, params }) => content.writeContent(who, params.tenant!, params.piece!)),
+  route("GET", "/tenants/:tenant/content/:piece/photo", "campaigns.approve", null, ({ who, params, req }) => content.photoFile(who, params.tenant!, params.piece!, new URL(req.url).searchParams.has("download"), new URL(req.url).searchParams.get("photo"))),
+  route("PUT", "/tenants/:tenant/content/:piece/photo", "content.prepare", contentPhotoSchema, ({ who, params, body }) => content.setPhoto(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/photo/remove", "content.prepare", dropPhotoSchema, ({ who, params, body }) => content.setPhoto(who, params.tenant!, params.piece!, null, body.photoId)),
+  route("POST", "/tenants/:tenant/content/:piece/send", "content.prepare", null, ({ who, params }) => content.sendContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/open", "campaigns.approve", openContentSchema, ({ who, params, body }) => content.openContent(who, params.tenant!, params.piece!, body.version)),
+  route("POST", "/tenants/:tenant/content/:piece/cancel", "content.prepare", null, ({ who, params }) => content.cancelContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/publish", "content.prepare", null, ({ who, params }) => content.publishContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/take-down", "content.prepare", null, ({ who, params }) => content.takeDownContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/posted", "campaigns.approve", postedSchema, ({ who, params, body }) => content.markPosted(who, params.tenant!, params.piece!, body.url)),
   route("GET", "/tenants/:tenant/requests", "support.use", null, ({ who, params }) => campaigns.listRequests(who, params.tenant!)),
   route("POST", "/tenants/:tenant/requests", "support.use", requestSchema, ({ who, params, body }) => campaigns.createRequest(who, params.tenant!, body)),
   route("PUT", "/tenants/:tenant/requests/:request", "tenants.manage", answerRequestSchema, ({ who, params, body }) => campaigns.answerRequest(who, params.tenant!, params.request!, body)),
@@ -245,6 +278,7 @@ export const ROUTES: Route[] = [
   route("POST", "/outreach/stop/:token", "public", null, async ({ params }) => { if (!(await outreach.stopByToken(params.token!))) throw notFound(); }),
 
   // Open to website visitors. Each checks that the client's site is live and limits how often it can be used.
+  route("GET", "/content-photos/:photo", "public", null, ({ params, req }) => publicPhoto(params.photo!, req)),
   route("GET", "/media/:media", "public", null, ({ params }) => site.mediaFile(params.media!)),
   route("POST", "/site/:site/chat/sync", "public", chatSyncSchema, ({ params, body }) => site.visitorChat(params.site!, body.visitor)),
   route("POST", "/site/:site/chat", "public", chatSendSchema, ({ params, body }) => site.visitorSays(params.site!, body.visitor, body.text)),

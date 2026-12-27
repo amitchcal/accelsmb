@@ -1,6 +1,7 @@
 /** One name (sw_) and one line of explanation (swh_) for every feature that can be switched on or off. Order of each row: English, Hindi, Bengali, Hinglish. */
 export const SWITCH_TEXTS = {
   swg_found: ["Being found and winning new customers", "लोगों को मिलना और नए ग्राहक लाना", "মানুষের চোখে পড়া ও নতুন গ্রাহক আনা", "Logon ko milna aur naye customer laana"],
+  swg_content: ["Articles and posts", "लेख और पोस्ट", "লেখা ও পোস্ট", "Articles aur posts"],
   swg_talk: ["Talking to customers", "ग्राहकों से बातचीत", "গ্রাহকের সঙ্গে কথা", "Customers se baatcheet"],
   swg_sell: ["Orders and money", "ऑर्डर और पैसा", "অর্ডার ও টাকা", "Orders aur paisa"],
   swg_visit: ["Bookings and visits", "बुकिंग और विज़िट", "বুকিং ও আসা-যাওয়া", "Bookings aur visits"],
@@ -18,6 +19,19 @@ export const SWITCH_TEXTS = {
   swh_links: ["See which poster, advert or partner brought each customer.", "देखें किस पोस्टर, विज्ञापन या साथी से ग्राहक आया।", "দেখুন কোন পোস্টার, বিজ্ঞাপন বা সঙ্গী গ্রাহক এনেছে।", "Dekhein kis poster, ad ya partner se customer aaya."],
   sw_google: ["Google reviews and posts", "Google रिव्यू और पोस्ट", "Google রিভিউ ও পোস্ট", "Google reviews aur posts"],
   swh_google: ["Read and answer Google reviews and publish posts from here.", "यहीं से Google रिव्यू पढ़ें, जवाब दें और पोस्ट डालें।", "এখান থেকেই Google রিভিউ পড়ুন, উত্তর দিন ও পোস্ট করুন।", "Yahin se Google reviews padhein, jawab dein aur post karein."],
+
+  sw_content: ["Content calendar", "कंटेंट कैलेंडर", "কনটেন্ট ক্যালেন্ডার", "Content calendar"],
+  swh_content: ["Posts and pages planned day by day. Nothing goes out until you approve it.", "हर दिन की पोस्ट और पेज की योजना। आपकी मंज़ूरी के बिना कुछ बाहर नहीं जाता।", "দিন ধরে পোস্ট ও পেজের পরিকল্পনা। আপনার অনুমোদন ছাড়া কিছু বেরোয় না।", "Har din ki posts aur pages ki planning. Aapki manzoori ke bina kuch bahar nahi jaata."],
+  sw_content_social: ["Instagram, Facebook and WhatsApp status", "Instagram, Facebook और WhatsApp स्टेटस", "Instagram, Facebook ও WhatsApp স্ট্যাটাস", "Instagram, Facebook aur WhatsApp status"],
+  swh_content_social: ["Ready posts with words and photo for your own pages.", "आपके अपने पेज के लिए शब्द और फ़ोटो के साथ तैयार पोस्ट।", "আপনার নিজের পেজের জন্য লেখা ও ছবি সহ তৈরি পোস্ট।", "Aapke apne pages ke liye words aur photo ke saath taiyaar posts."],
+  sw_content_google_posts: ["Google posts in the calendar", "कैलेंडर में Google पोस्ट", "ক্যালেন্ডারে Google পোস্ট", "Calendar mein Google posts"],
+  swh_content_google_posts: ["Google posts are planned and approved together with the others.", "Google पोस्ट की योजना और मंज़ूरी बाक़ी पोस्ट के साथ होती है।", "Google পোস্টের পরিকল্পনা ও অনুমোদন বাকিগুলোর সঙ্গেই হয়।", "Google posts ki planning aur manzoori baaki posts ke saath hoti hai."],
+  sw_content_articles: ["Articles on your website", "आपकी वेबसाइट पर लेख", "আপনার ওয়েবসাইটে লেখা", "Aapki website par articles"],
+  swh_content_articles: ["Helpful articles that people find when they search.", "काम के लेख, जो लोगों को खोजने पर मिलते हैं।", "কাজের লেখা, যা মানুষ খুঁজলে পায়।", "Kaam ke articles, jo logon ko search karne par milte hain."],
+  sw_content_areas: ["Pages for the areas you serve", "आपके इलाक़ों के पेज", "আপনার এলাকার পেজ", "Aapke ilaakon ke pages"],
+  swh_content_areas: ["One page for each area where you deliver or have an outlet.", "हर उस इलाक़े का एक पेज जहाँ आप डिलीवरी करते हैं या आपकी दुकान है।", "যে এলাকায় ডেলিভারি দেন বা দোকান আছে, তার জন্য একটি করে পেজ।", "Har us ilaake ka ek page jahan aap delivery karte hain ya aapki dukaan hai."],
+  sw_content_search_results: ["Google Search figures", "Google खोज के आँकड़े", "Google সার্চের হিসাব", "Google Search ke figures"],
+  swh_content_search_results: ["See what people searched before they opened your website.", "देखें कि आपकी वेबसाइट खोलने से पहले लोगों ने क्या खोजा।", "দেখুন আপনার ওয়েবসাইট খোলার আগে মানুষ কী খুঁজেছেন।", "Dekhein ki aapki website kholne se pehle logon ne kya search kiya."],
 
   sw_chatbot: ["Automatic WhatsApp replies", "WhatsApp पर अपने आप जवाब", "WhatsApp-এ নিজে থেকে উত্তর", "WhatsApp par automatic jawab"],
   swh_chatbot: ["Answers common questions day and night and calls you when needed.", "दिन-रात आम सवालों का जवाब देता है और ज़रूरत पर आपको बुलाता है।", "দিনরাত সাধারণ প্রশ্নের উত্তর দেয়, দরকারে আপনাকে ডাকে।", "Din-raat aam sawaalon ka jawab deta hai, zaroorat par aapko bulata hai."],

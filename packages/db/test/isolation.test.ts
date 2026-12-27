@@ -9,7 +9,7 @@ const shop = (tenantId: string) => ({ role: "operator" as const, tenantId });
 const REACH = ["site_visits", "search_checks", "baselines", "organisations", "organisation_touches", "outreach_settings", "outreach_campaigns", "outreach_members", "outreach_mails"];
 const admin = { role: "agency_admin" as const, tenantId: null };
 const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders",
-  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes", ...REACH];
+  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes", "content_items", "content_photos", "content_visits", "content_photo_asks", "content_settings", "search_results", ...REACH];
 // These may be added to but not rewritten, so an update is refused outright.
 const FIXED = ["daily_briefs", "site_audits", "reward_ledger", "reports", "pos_sales", "cash_closes", "checkins", "progress_notes", "search_checks", "organisation_touches"];
 
@@ -69,6 +69,12 @@ beforeAll(async () => {
       await add("insert into reports (tenant_id,kind,starts_on,data) values ($1,'weekly','2026-01-05','{}')");
       await add("insert into call_requests (tenant_id,lead_id,purpose) values ($1,$2,'x')", [l!.id]);
       await add("insert into shifts (tenant_id,node_id,user_id) values ($1,$2,$3)", [n!.id, u!.id]);
+      const photo = await add("insert into content_photos (tenant_id,width,height,bytes) values ($1,1,1,'x')");
+      const post = await add("insert into content_items (tenant_id,title,kind,channel,day,photo_id) values ($1,'x','post','facebook','2026-01-01',$2)", [photo]);
+      await tx.query("insert into content_visits (tenant_id,content_id,day,visits) values ($1,$2,'2026-01-01',1)", [id, post]);
+      await add("insert into content_photo_asks (tenant_id,week,wanted) values ($1,'2026-01-05','[]')");
+      await tx.query("insert into content_settings (tenant_id) values ($1)", [id]);
+      await tx.query("insert into search_results (tenant_id,day,page,clicks,views,position) values ($1,'2026-01-01','/',1,2,3)", [id]);
       await add("insert into cash_closes (tenant_id,node_id,day,expected_paise,counted_paise) values ($1,$2,'2026-01-01',1,1)", [n!.id]);
       await tx.query("insert into site_visits (tenant_id,day,medium) values ($1,'2026-01-01','maps')", [id]); await tx.query("insert into baselines (tenant_id) values ($1)", [id]); await tx.query("insert into outreach_settings (tenant_id) values ($1)", [id]);
       await add("insert into search_checks (tenant_id,place,question,found,checked_on) values ($1,'google','x',true,'2026-01-01')");
