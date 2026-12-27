@@ -1,4 +1,4 @@
-import { agencySchema, growthSchema, normalisePhone, parseCsv, toCsv, type AgencyBrand, type GrowthSettings, type Principal, type Prospect, type prospectSchema, type updateProspectSchema } from "@accelsmb/core";
+import { agencySchema, auditPoints, auditScore, prospectAuditSchema, growthSchema, normalisePhone, parseCsv, toCsv, type AgencyBrand, type GrowthSettings, type Principal, type Prospect, type prospectSchema, type updateProspectSchema } from "@accelsmb/core";
 import type { z } from "zod";
 import { cache } from "react";
 import { as, iso, log } from "./common";
@@ -13,8 +13,9 @@ export const getGrowth = (who: Principal, id: string): Promise<GrowthSettings> =
 export const saveGrowth = (who: Principal, id: string, v: GrowthSettings) => { only(who); return as(who, async (tx) => { if (!(await tx.query("update tenants set growth = $2, updated_at = now() where id = $1 returning id", [id, JSON.stringify(v)])).length) throw notFound(); await log(tx, who, id, "growth.updated", v); }); };
 
 // ---- The agency's own prospects (ACQ-05)
-export const listProspects = (who: Principal): Promise<Prospect[]> => as(who, async (tx) => (await tx.query<Prospect>(`select id, name, phone, email, city, category, stage, notes, source, created_at as "createdAt" from prospects order by (stage in ('client','lost')), created_at desc limit 1000`)).map((p) => ({ ...p, createdAt: iso(p.createdAt)! })));
-export const addProspect = (who: Principal, v: z.output<typeof prospectSchema>) => as(who, async (tx) => { const [p] = await tx.query<{ id: string }>("insert into prospects (name, phone, email, city, category, notes, source) values ($1,$2,$3,$4,$5,$6,'manual') returning id", [v.name, v.phone, v.email, v.city, v.category, v.notes]); return { id: p!.id }; });
+export const listProspects = (who: Principal): Promise<Prospect[]> => as(who, async (tx) => (await tx.query<Omit<Prospect, "score"> & { answers: unknown; site: number | null }>(`select p.id, p.name, p.phone, p.email, p.city, p.category, p.stage, p.notes, p.source, p.website, p.tenant_id as "tenantId", p.created_at as "createdAt", a.answers, (a.site->>'score')::int as site
+  from prospects p left join lateral (select answers, site from prospect_audits x where x.prospect_id = p.id order by x.created_at desc limit 1) a on true order by (p.stage in ('client','lost')), p.created_at desc limit 1000`)).map(({ answers, site, ...p }) => ({ ...p, createdAt: iso(p.createdAt)!, score: answers ? auditScore(auditPoints(prospectAuditSchema.parse(answers), site)) : null })));
+export const addProspect = (who: Principal, v: z.output<typeof prospectSchema>) => as(who, async (tx) => { const [p] = await tx.query<{ id: string }>("insert into prospects (name, phone, email, city, category, notes, website, source) values ($1,$2,$3,$4,$5,$6,$7,'manual') returning id", [v.name, v.phone, v.email, v.city, v.category, v.notes, v.website || null]); return { id: p!.id }; });
 export const updateProspect = (who: Principal, prospectId: string, v: z.output<typeof updateProspectSchema>) => as(who, async (tx) => { if (!(await tx.query("update prospects set stage = coalesce($2, stage), notes = coalesce($3, notes) where id = $1 returning id", [prospectId, v.stage ?? null, v.notes ?? null])).length) throw notFound(); });
 /** A spreadsheet with a header row: name, phone, email, city, category. */
 export const importProspects = (who: Principal, csv: string) => as(who, async (tx) => {

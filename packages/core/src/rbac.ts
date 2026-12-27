@@ -11,7 +11,7 @@ export type Capability =
   | "staff.view" | "staff.manage"
   | "inbox.use" | "crm.use" | "orders.manage"
   | "bookings.manage" | "bills.manage" | "staffday.use" | "support.use"
-  | "campaigns.approve" | "reports.view" | "google.use"
+  | "campaigns.approve" | "reports.view" | "google.use" | "corporate.use"
   | "broadcast.send" | "analytics.view";
 
 export interface Principal {
@@ -28,26 +28,37 @@ export interface Principal {
   locale: string;
 }
 
-/** Blueprint section 1: operators are strictly operational. */
-const OPERATIONAL: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inbox.use", "crm.use", "orders.manage", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use"];
+/** The person in the shop: today's work, and nothing about how the business is doing. */
+const SHOP: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inbox.use", "crm.use", "orders.manage", "bookings.manage", "bills.manage", "staffday.use"];
+/** A manager does all of that and also deals with Google, companies and us. */
+const MANAGER: Capability[] = [...SHOP, "google.use", "support.use", "corporate.use"];
 /** Decisions for the whole business. Someone tied to one outlet does not make them. */
-const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "google.use", "bills.manage", "broadcast.send"];
+const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "analytics.view", "google.use", "corporate.use", "bills.manage", "broadcast.send"];
+/** Our own work, which no client sees, not even the owner. */
+const AGENCY_ONLY: Capability[] = ["tenants.manage", "health.view"];
 
 const TOGGLE_GRANTS: Record<Toggle, Capability[]> = {
   can_edit_catalog: ["catalog.edit"],
-  can_send_broadcast: ["broadcast.send"],
-  can_view_analytics: ["analytics.view"],
+  can_send_broadcast: ["broadcast.send", "campaigns.approve"],
+  can_view_analytics: ["analytics.view", "reports.view"],
   can_manage_staff: ["staff.view", "staff.manage"],
 };
 
 export function can(p: Pick<Principal, "role" | "toggles"> & { nodeId?: string | null }, cap: Capability): boolean {
   if (p.role === "agency_admin") return true;
+  if (AGENCY_ONLY.includes(cap)) return false;
+  // The owner is never tied to one outlet and has the whole business.
+  if (p.role === "owner") return true;
   if (p.nodeId && HEAD_OFFICE.includes(cap)) return false;
-  if (OPERATIONAL.includes(cap)) return true;
+  if ((p.role === "delegated_manager" ? MANAGER : SHOP).includes(cap)) return true;
   // The four toggles belong to delegated managers only; an operator row carrying one gains nothing.
   if (p.role !== "delegated_manager") return false;
   return TOGGLES.some((t) => p.toggles[t] === true && TOGGLE_GRANTS[t].includes(cap));
 }
+
+/** Who may add or change whom. Only the agency makes owners, and a manager never reaches another manager. */
+export const canManageRole = (me: Role, other: Role) =>
+  me === "agency_admin" ? other !== "agency_admin" : me === "owner" ? other === "operator" || other === "delegated_manager" : me === "delegated_manager" && other === "operator";
 
 export const canAccessTenant = (p: Pick<Principal, "role" | "tenantId">, tenantId: string) =>
   p.role === "agency_admin" || p.tenantId === tenantId;

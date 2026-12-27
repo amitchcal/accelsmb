@@ -2,7 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { DAYS, VERTICAL_PRESETS, formatPaise, hasFeature, textOn } from "@accelsmb/core";
+import { DAYS, VERTICAL_PRESETS, formatPaise, textOn } from "@accelsmb/core";
 import { hoursLines } from "./knowledge";
 import { appUrl, siteUrl } from "./site-url";
 import { getSite, type Site } from "./site";
@@ -18,14 +18,14 @@ export async function findSite(params: Promise<{ tenant: string }>): Promise<{ s
 export async function needSite(params: Promise<{ tenant: string }>) { return (await findSite(params)) ?? notFound(); }
 
 /** Which pictures this kind of business can use: a shopping list, a prescription, a test slip or a student's question. */
-export const pictureKinds = (s: Pick<Site, "vertical">) => ([["lists", "list"], ["prescriptions", "prescription"], ["tests", "lab_slip"], ["doubts", "doubt"]] as const).filter(([f]) => hasFeature(s.vertical, f)).map(([, k]) => k);
+export const pictureKinds = (s: Pick<Site, "features" | "modules">) => (s.modules.files ? ([["lists", "list"], ["prescriptions", "prescription"], ["tests", "lab_slip"], ["doubts", "doubt"]] as const).filter(([f]) => s.features.includes(f)).map(([, k]) => k) : []);
 
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, "")}…`);
 export function siteTitle(s: Site) {
   const place = s.profile.city ? `${s.name}, ${s.profile.city}` : s.name, full = s.brand.tagline ? `${place}: ${s.brand.tagline}` : `${place}: ${VERTICAL_PRESETS[s.vertical].label}`;
   return full.length <= 60 ? full : place;
 }
-export const siteDescription = (s: Site) => cut((s.profile.about || `${s.name}${s.profile.city ? ` in ${s.profile.city}` : ""}. ${s.brand.tagline || "Prices, timings and directions."} Call or message us on WhatsApp.`).replace(/\s+/g, " "), 158);
+export const siteDescription = (s: Site) => cut((s.profile.about || `${s.name}${s.profile.city ? ` in ${s.profile.city}` : ""}${s.profile.areas.length ? `, serving ${s.profile.areas.slice(0, 4).join(", ")}` : ""}. ${s.brand.tagline || "Prices, timings and directions."} Call or message us on WhatsApp.`).replace(/\s+/g, " "), 158);
 export const picture = (id: string) => `/api/v1/media/${id}`;
 
 /** The browser-tab picture: the first letter of the name on the shop's colour. */
@@ -48,6 +48,7 @@ export function structuredData(s: Site, url: string): string {
     "@type": VERTICAL_PRESETS[s.vertical].schemaType, "@id": `${url}#business`, name: s.name, url, description: siteDescription(s),
     ...(p.legalName ? { legalName: p.legalName } : {}), ...(p.phone ? { telephone: p.phone } : {}), ...(p.email ? { email: p.email } : {}),
     ...(p.address || p.city ? { address: { "@type": "PostalAddress", ...(p.address ? { streetAddress: p.address } : {}), ...(p.city ? { addressLocality: p.city } : {}), addressCountry: "IN" } } : {}),
+    ...(p.areas.length ? { areaServed: p.areas.map((name) => ({ "@type": "Place", name: p.city ? `${name}, ${p.city}` : name })) } : {}),
     ...(open.length ? { openingHoursSpecification: open } : {}), ...(s.media.length ? { image: s.media.map((m) => `${appUrl()}${picture(m.id)}`) } : {}),
     ...(p.mapsUrl ? { hasMap: p.mapsUrl } : {}), ...(p.socialLinks.length ? { sameAs: p.socialLinks } : {}),
   };
@@ -60,5 +61,5 @@ export function llmsText(s: Site, url: string): string {
   const p = s.profile, part = (title: string, lines: string[]) => (lines.length ? `\n## ${title}\n\n${lines.map((l) => `- ${l.replace(/\s+/g, " ")}`).join("\n")}\n` : "");
   return `# ${s.name}\n\n> ${siteDescription(s)}\n` +
     part("Contact", [`Website: ${url}`, ...(p.phone ? [`Phone: ${p.phone}`] : []), ...(p.whatsapp ? [`WhatsApp: ${p.whatsapp}`] : []), ...(p.address || p.city ? [`Address: ${[p.address, p.city].filter(Boolean).join(", ")}`] : [])]) +
-    part("Opening hours", hoursLines(p)) + part("Prices", s.items.map((i) => `${i.name} (${i.category})${i.pricePaise ? `: ${formatPaise(i.pricePaise)}` : ""}`)) + part("Questions", s.faqs.map((f) => `${f.question} ${f.answer}`));
+    part("Areas served", p.areas) + part("Opening hours", hoursLines(p)) + part("Prices", s.items.map((i) => `${i.name} (${i.category})${i.pricePaise ? `: ${formatPaise(i.pricePaise)}` : ""}`)) + part("Questions", s.faqs.map((f) => `${f.question} ${f.answer}`));
 }

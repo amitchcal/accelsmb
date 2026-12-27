@@ -11,6 +11,8 @@ import { migrate, openDb, seedSample, seedShowcase } from "../packages/db/src/in
 
 const root = join(import.meta.dirname, ".."), args = process.argv.slice(2), name = args.find((a) => !a.startsWith("-")) ?? "one";
 if (!/^[a-z0-9-]{1,20}$/.test(name)) { console.error("Use a short name with small letters and digits, such as: npm run practice -- two"); process.exit(1); }
+// Taken out again when the work on this branch is finished: keeps a half-built version away from anyone's practice data.
+if (!args.includes("--unfinished")) { console.error("This folder currently holds unfinished work, so the practice copy is not started and nothing was changed. The delivered version is the one called main."); process.exit(1); }
 const free = (port) => new Promise((done) => { const s = createServer().once("error", () => done(false)).once("listening", () => s.close(() => done(true))).listen(port); });
 for (const port of [3000, 3200]) if (!(await free(port))) { console.error(`Something is already running on port ${port}. Go to the window where it runs, press Ctrl+C, and try again.`); process.exit(1); }
 

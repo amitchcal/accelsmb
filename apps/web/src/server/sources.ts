@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { LinkTarget, Medium, Principal, SourceLink, SourceRow, linkSchema } from "@accelsmb/core";
+import { VISIT_MEDIUMS, classifyVisit, isMedium, istDay, type LinkTarget, type Medium, type Principal, type SourceLink, type SourceRow, type linkSchema, type visitSchema } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { as, log, openTenant, tenantOf, type Tenant } from "./common";
@@ -39,15 +39,17 @@ export async function follow(siteId: string, base: string, code: string): Promis
   });
 }
 export const whatsappLink = (t: Pick<Tenant, "profile">, text: string) => `https://wa.me/${t.profile.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
-export const sourceOf = (req: Request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z0-9]{4,16})(?:;|$)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+export const sourceOf = (req: Request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z0-9]{4,16}|m-[a-z]{2,8})(?:;|$)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
 /** A chat opened from a tagged WhatsApp link carries its code in square brackets. */
 export const codeInText = (text: string) => /\[([a-z0-9]{4,16})\]\s*$/.exec(text)?.[1] ?? null;
 
 const USUAL: Record<string, Medium> = { website: "website", order: "website", call: "phone", voice: "phone", manual: "walkin", booking: "website", estimate: "website", referral: "referral", meta_ads: "ads", instagram: "social", justdial: "other", indiamart: "other" };
 /** Notes where a person came from, once. The first source is kept: a later visit does not rewrite it. */
 export async function attribute(tx: Tx, tenantId: string, leadId: string, source: string, code: string | null | undefined): Promise<void> {
-  const [k] = code ? await tx.query<{ id: string; medium: Medium }>("select id, medium from source_links where tenant_id = $1 and code = $2", [tenantId, code]) : [];
-  await tx.query("update leads_crm set medium = $3, link_id = $4 where tenant_id = $1 and id = $2 and (medium is null or (link_id is null and $4::uuid is not null and created_at > now() - interval '10 minutes'))", [tenantId, leadId, k?.medium ?? USUAL[source] ?? "other", k?.id ?? null]);
+  // "m-search" says how they arrived when no tagged link was used.
+  const kind = code?.startsWith("m-") ? code.slice(2) : null, seen = isMedium(kind) ? kind : null;
+  const [k] = code && !seen ? await tx.query<{ id: string; medium: Medium }>("select id, medium from source_links where tenant_id = $1 and code = $2", [tenantId, code]) : [];
+  await tx.query("update leads_crm set medium = $3, link_id = $4 where tenant_id = $1 and id = $2 and (medium is null or (link_id is null and $4::uuid is not null and created_at > now() - interval '10 minutes'))", [tenantId, leadId, k?.medium ?? seen ?? USUAL[source] ?? "other", k?.id ?? null]);
 }
 
 /** Which source brought people, and how much they went on to spend (ANA-04). */
@@ -66,5 +68,16 @@ export async function linkQr(who: Principal, id: string, linkId: string): Promis
   if (!k) throw notFound();
   const { default: QR } = await import("qrcode");
   return new Response(await QR.toString(k.url, { type: "svg", errorCorrectionLevel: "Q", margin: 2 }), { headers: { "content-type": "image/svg+xml", "cache-control": "private, max-age=3600", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
+}
+const ROBOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|python|axios|node/i;
+/** Counts a visit by the kind of place it came from. Nothing about the visitor is stored; the browser only remembers the kind for 30 days, as it does for a tagged link. */
+export async function visit(siteId: string, v: z.output<typeof visitSchema>, req: Request): Promise<Response> {
+  const quiet = Response.json({ ok: true }, { headers: { "cache-control": "no-store" } }), jar = req.headers.get("cookie") ?? "";
+  if (ROBOT.test(req.headers.get("user-agent") ?? "") || /(?:^|;\s*)accelsmb_in=1/.test(jar)) return quiet;
+  const medium = classifyVisit(v, (req.headers.get("host") ?? "").split(":")[0]!.toLowerCase());
+  if (!medium || !VISIT_MEDIUMS.includes(medium)) return quiet;
+  // The daily ceiling keeps someone with a script from filling the records with nonsense numbers.
+  await as(bot(siteId), async (tx) => { await openTenant(tx, siteId); await tx.query("insert into site_visits (tenant_id, day, medium, visits) values ($1,$2,$3,1) on conflict (tenant_id, day, medium) do update set visits = least(site_visits.visits + 1, 20000)", [siteId, istDay(), medium]); });
+  return medium === "other" || sourceOf(req) ? quiet : Response.json({ ok: true }, { headers: { "cache-control": "no-store", "set-cookie": `${COOKIE}=m-${medium}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}` } });
 }
 export const siteIdFor = async (slug: string) => (await (await getDb()).system((tx) => tx.query<{ id: string }>("select id from tenants where slug = $1 and status <> 'suspended'", [slug])))[0]?.id ?? null;

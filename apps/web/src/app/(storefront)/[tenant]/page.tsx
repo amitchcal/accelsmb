@@ -1,6 +1,6 @@
 import { CalendarDays, MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { DAYS, clock, customerText, dayName, formatPaise, hasFeature, isOpen, type CustomerKey } from "@accelsmb/core";
+import { DAYS, ESTIMATE_FEATURES, clock, customerText, dayName, formatPaise, isOpen, type CustomerKey } from "@accelsmb/core";
 import { bookingChoices } from "@/server/bookings";
 import { findSite, needSite, pageMeta, picture, pictureKinds, structuredData } from "@/server/storefront";
 import { Dock } from "./dock";
@@ -20,8 +20,8 @@ export default async function SiteHome({ params }: Props) {
   const wa = p.whatsapp && `https://wa.me/${p.whatsapp.slice(1)}`, open = isOpen(p.hours);
   const hero = s.media.find((m) => m.kind === "hero"), photos = s.media.filter((m) => m.kind === "gallery");
   const groups = [...Map.groupBy(s.items, (i) => i.category)];
-  const canBook = (await bookingChoices(s.id)).length > 0, estimates = (["catering", "gifting", "bridal", "tests"] as const).some((f) => hasFeature(s.vertical, f));
-  const ways = ([["send", "sendPicture", pictureKinds(s).length > 0], ["estimate", "askEstimate", estimates], ["club", "club", true]] as const).filter(([, , on]) => on);
+  const canBook = (await bookingChoices(s.id)).length > 0, estimates = s.modules.bills && ESTIMATE_FEATURES.some((f) => s.features.includes(f));
+  const ways = ([["send", "sendPicture", pictureKinds(s).length > 0], ["estimate", "askEstimate", estimates], ["club", "club", s.modules.club]] as const).filter(([, , on]) => on);
   const heading = "sign-type mb-5 text-4xl sm:text-5xl";
   const jump = [["offer", groups.length > 0], ["about", !!p.about], ["questions", s.faqs.length > 0], ["visit", true]] as const;
   return (

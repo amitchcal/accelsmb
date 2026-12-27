@@ -1,8 +1,9 @@
-import { DAYS, clock, dayName, formatPaise, hasFeature, profileSchema, type BusinessProfile, type ItemAttributes, type Vertical } from "@accelsmb/core";
+import { DAYS, clock, dayName, ESTIMATE_FEATURES, formatPaise, profileSchema, type BusinessProfile, type FeatureChanges, type ItemAttributes, type ModuleFlags, type Vertical } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import { getDb } from "./db";
 import type { Llm } from "./llm";
 import { siteUrl } from "./site-url";
+import { withSwitches } from "./switches";
 import { IN_STOCK, bot } from "./usage";
 
 export function hoursLines(p: BusinessProfile): string[] {
@@ -11,9 +12,10 @@ export function hoursLines(p: BusinessProfile): string[] {
 
 /** Everything the chatbot and voice agent may say about a business, taken from what the agency and owner entered. */
 export async function businessFacts(tx: Tx, tenantId: string): Promise<{ source: string; content: string }[]> {
-  const [t] = await tx.query<{ name: string; vertical: Vertical; website: boolean; profile: unknown; slug: string; domain: string | null; ordering: boolean }>("select name, vertical, modules->>'website' = 'true' as website, profile, slug, custom_domain as domain, modules->>'ordering' = 'true' and modules->>'website' = 'true' as ordering from tenants where id = $1", [tenantId]);
+  const [t] = await tx.query<{ name: string; vertical: Vertical; website: boolean; profile: unknown; slug: string; domain: string | null; modules: ModuleFlags; changes: FeatureChanges; ordering: boolean }>("select name, vertical, modules, features as changes, modules->>'website' = 'true' as website, profile, slug, custom_domain as domain, modules->>'ordering' = 'true' and modules->>'website' = 'true' as ordering from tenants where id = $1", [tenantId]);
   const p = profileSchema.parse(t!.profile);
-  const contact = [`Business name: ${t!.name}`, p.about && `About: ${p.about}`, (p.address || p.city) && `Address, location: ${[p.address, p.city].filter(Boolean).join(", ")}`, p.phone && `Phone: ${p.phone}`, p.email && `Email: ${p.email}`, p.mapsUrl && `Directions, map, how to reach: ${p.mapsUrl}`].filter(Boolean).join("\n");
+  const { features } = withSwitches(t!), BOOKED = ["bookings", "queue", "tables", "home_visits", "trials"] as const;
+  const contact = [`Business name: ${t!.name}`, p.about && `About: ${p.about}`, (p.address || p.city) && `Address, location: ${[p.address, p.city].filter(Boolean).join(", ")}`, p.areas.length && `Areas served, neighbourhoods: ${p.areas.join(", ")}`, p.phone && `Phone: ${p.phone}`, p.email && `Email: ${p.email}`, p.mapsUrl && `Directions, map, how to reach: ${p.mapsUrl}`].filter(Boolean).join("\n");
   const hours = hoursLines(p);
   const items = await tx.query<{ name: string; category: string; description: string; price: string; out: boolean; attributes: ItemAttributes }>(
     `select c.name, c.category, c.description, c.attributes, c.price_paise as price, not ${IN_STOCK} as out
@@ -22,7 +24,7 @@ export async function businessFacts(tx: Tx, tenantId: string): Promise<{ source:
   const groups = [...Map.groupBy(lines, (x) => x.c)].flatMap(([c, list]) => Array.from({ length: Math.ceil(list.length / 20) }, (_, n) => `${c}, price list:\n${list.slice(n * 20, n * 20 + 20).map((x) => x.l).join("\n")}`));
   const faqs = await tx.query<{ question: string; answer: string }>("select question, answer from faqs where tenant_id = $1 order by position, id", [tenantId]);
   const books = t!.website ? await tx.query<{ name: string }>("select name from resources where tenant_id = $1 and is_active order by name", [tenantId]) : [];
-  const quotes = t!.website && (["catering", "gifting", "bridal", "tests"] as const).filter((f) => hasFeature(t!.vertical, f));
+  const quotes = t!.website && ESTIMATE_FEATURES.filter((f) => features.includes(f));
   return [
     ...(books.length ? [{ source: "booking", content: `Booking, appointment, reserve, slot, visit time: choose a free time at ${siteUrl(t!)}/book. Can be booked: ${books.map((b) => b.name).join(", ")}` }] : []),
     ...(quotes && quotes.length ? [{ source: "estimate", content: `Estimate, quotation, bulk or special order (${quotes.join(", ")}): ask for one at ${siteUrl(t!)}/estimate` }] : []),

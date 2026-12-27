@@ -271,8 +271,8 @@ describe("9 PM summary (ANA-01)", () => {
     const live = (await sql("select 1 from tenants where status <> 'suspended'")).length;
     expect((await runJobs(new Date(`${today}T21:00:00+05:30`))).briefs).toBe(live);
     expect((await runJobs(new Date(`${today}T21:01:00+05:30`))).briefs).toBe(0);
-    const h = await ok<{ brief: { day: string; data: Record<string, number> } }>(call("GET", "/home", { as: OWNER }));
-    expect(h.brief).toMatchObject({ day: today, data: { missedCalls: 2, calls: 3, recovered: 1, reviews: 1, averageRating: 2 } });
+    const h = await ok<{ business: { brief: { day: string; data: Record<string, number> } } }>(call("GET", "/home", { as: OWNER }));
+    expect(h.business.brief).toMatchObject({ day: today, data: { missedCalls: 2, calls: 3, recovered: 1, reviews: 1, averageRating: 2 } });
   });
   it("lets a scheduler in only with its secret", async () => { expect((await call("POST", "/jobs/run")).status).toBe(403); expect((await call("POST", "/jobs/run", { headers: { "x-accelsmb-secret": "jobs-secret" } })).status).toBe(200); });
   it("takes another time only on a practice copy, never on a live site", async () => {

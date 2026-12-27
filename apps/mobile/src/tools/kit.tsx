@@ -42,7 +42,7 @@ export function Picture({ path, label }: { path: string; label: string }) {
   return failed ? <Text style={s.bad}>{t("failed")}</Text> : uri ? <Image source={{ uri }} accessibilityLabel={label} resizeMode="contain" style={{ width: "100%", height: 280, borderRadius: 8, backgroundColor: C.bg }} /> : <Text style={s.muted}>{t("loading")}</Text>;
 }
 
-export interface Ask { key: string; label: string; kind?: "text" | "area" | "number" | "date" | "time" | "phone" | "email" | "choice" | "switch" | "person"; options?: { value: string; label: string }[]; value?: string; optional?: boolean; max?: number }
+export interface Ask { key: string; label: string; kind?: "text" | "area" | "number" | "date" | "time" | "phone" | "email" | "choice" | "switch" | "person" | "secret"; options?: { value: string; label: string }[]; value?: string; optional?: boolean; max?: number }
 const KEYS: Partial<Record<NonNullable<Ask["kind"]>, KeyboardTypeOptions>> = { number: "decimal-pad", date: "numbers-and-punctuation", time: "numbers-and-punctuation", phone: "phone-pad", email: "email-address" };
 export const shownDay = (iso: string) => iso.split("-").reverse().join("/");
 /** 25/12/2026 becomes 2026-12-25. Anything that is not a real day gives null. */
@@ -76,7 +76,7 @@ export function Form({ ask, submit, busy, onSubmit, close, onChange, children }:
         {a.kind === "choice" ? <><Text style={s.strong}>{label}</Text><Choices label={label} value={v} options={a.options ?? []} onChange={(x) => set(a.key, x)} /></>
           : a.kind === "switch" ? <Toggle label={label} on={v === "1"} onChange={(on) => set(a.key, on ? "1" : "")} />
           : a.kind === "person" ? <Person value={v} onChange={(x) => set(a.key, x)} />
-          : <Input label={label} value={v} onChangeText={(x) => set(a.key, x)} keyboardType={KEYS[a.kind ?? "text"] ?? "default"} multiline={a.kind === "area"} maxLength={a.max ?? 200} autoCapitalize={a.kind === "email" ? "none" : "sentences"} {...(a.kind === "date" ? { placeholder: "25/12/2026" } : a.kind === "time" ? { placeholder: "18:30" } : {})} />}
+          : <Input label={label} value={v} onChangeText={(x) => set(a.key, x)} keyboardType={KEYS[a.kind ?? "text"] ?? "default"} multiline={a.kind === "area"} maxLength={a.max ?? 200} autoCapitalize={a.kind === "email" || a.kind === "secret" ? "none" : "sentences"} secureTextEntry={a.kind === "secret"} {...(a.kind === "date" ? { placeholder: "25/12/2026" } : a.kind === "time" ? { placeholder: "18:30" } : {})} />}
         {wrong.includes(a.key) && <Text accessibilityRole="alert" style={s.bad}>{t("invalid")}</Text>}
       </View>); })}{children}
       <Button label={submit} busy={busy} onPress={send} />{close && <Button quiet label={t("cancel")} onPress={close} />}</View>

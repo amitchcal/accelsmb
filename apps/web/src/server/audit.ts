@@ -33,8 +33,8 @@ export function blocked(robots: string, bot: string): boolean {
   return !!g?.rules.includes("/");
 }
 
-export async function auditSite(base: string, facts: { name: string; phone: string; social: number }, get: Fetcher = visit): Promise<AuditResult> {
-  const pages = await Promise.all([base, `${base}/privacy`, `${base}/terms`].map((u) => load(u, get)));
+export async function auditSite(base: string, facts: { name: string; phone: string; social: number }, get: Fetcher = visit, /** Someone else's website: only its home page, and no questions about pages only ours have. */ other = false): Promise<AuditResult> {
+  const pages = await Promise.all((other ? [base] : [base, `${base}/privacy`, `${base}/terms`]).map((u) => load(u, get)));
   const home = pages[0]!, origin = new URL(base).origin;
   const text = async (url: string) => { const r = await get(url); return { ok: r.status === 200, body: await r.text() }; };
   const [robots, sitemap, llms] = await Promise.all([text(`${origin}/robots.txt`), text(`${base}/sitemap.xml`), text(`${base}/llms.txt`)]);
@@ -48,20 +48,20 @@ export async function auditSite(base: string, facts: { name: string; phone: stri
   const headings = home.html.querySelectorAll("summary, h3").map((h) => h.text.trim()), questions = headings.filter((q) => q.endsWith("?"));
   const imgs = pages.flatMap((p) => p.html.querySelectorAll("img"));
   const links = [...new Set(pages.flatMap((p) => p.html.querySelectorAll("a[href]").map((a) => a.getAttribute("href")!).filter((h) => !/^(#|tel:|mailto:)/.test(h)).map((h) => new URL(h, p.url).href.split("#")[0]!).filter((h) => h.startsWith(origin))))].slice(0, 30);
-  const linkStatus = await Promise.all(links.map(async (l) => ({ l, s: (await get(l)).status })));
+  const linkStatus = await Promise.all(links.map(async (l) => ({ l, s: await get(l).then((r) => r.status, () => 0) })));
   const secure = origin.startsWith("https:"), local = /\/\/(localhost|127\.)/.test(origin);
 
   const checks: Record<string, () => Verdict> = {
     "SEO-CRAWL-ROBOTS": () => need(robots.ok && !blocked(robots.body, "Googlebot") && !blocked(robots.body, "Bingbot"), "robots.txt is missing or blocks Google or Bing"),
     "SEO-CRAWL-SITEMAP-MISSING": () => need(sitemap.ok, "No sitemap at /sitemap.xml"),
     "SEO-CRAWL-SITEMAP-INVALID": () => (sitemap.ok ? need(listed.length > 0 && listed.every((u) => URL.canParse(u)), "The sitemap lists no usable address") : null),
-    "SEO-CRAWL-SITEMAP-COVERAGE": () => (sitemap.ok ? need(listed.some((u) => u.replace(/\/$/, "") === base), "The home page is not in the sitemap") : null),
+    "SEO-CRAWL-SITEMAP-COVERAGE": () => (sitemap.ok && !other ? need(listed.some((u) => u.replace(/\/$/, "") === base), "The home page is not in the sitemap") : null),
     "SEO-CRAWL-STATUS": () => on(pages.filter((p) => p.status !== 200), "These pages do not open"),
     "SEO-CRAWL-BROKEN-LINKS": () => { const bad = linkStatus.filter((x) => x.s >= 400); return need(!bad.length, `Broken links: ${bad.map((x) => new URL(x.l).pathname).join(", ")}`); },
     "SEO-CRAWL-LINKS-TO-REDIRECTS": () => { const bad = linkStatus.filter((x) => x.s >= 300 && x.s < 400); return need(!bad.length, `Links that redirect: ${bad.map((x) => new URL(x.l).pathname).join(", ")}`); },
     "SEO-CRAWL-CANONICAL": () => on(pages.filter((p) => !attr(p, 'link[rel="canonical"]', "href")), "No canonical address"),
     "SEO-CRAWL-NOINDEX": () => (/noindex/i.test(attr(home, 'meta[name="robots"]', "content")) ? { status: "fail", severity: "critical", detail: "The home page tells search engines to stay away" } : { status: "pass" }),
-    "SEO-CRAWL-ORPHANS": () => { const seen = new Set([...links.map((l) => l.replace(/\/$/, "")), base]), lost = listed.filter((u) => !seen.has(u.replace(/\/$/, ""))); return sitemap.ok ? need(!lost.length, `In the sitemap but not linked: ${lost.join(", ")}`) : null; },
+    "SEO-CRAWL-ORPHANS": () => { const seen = new Set([...links.map((l) => l.replace(/\/$/, "")), base]), lost = listed.filter((u) => !seen.has(u.replace(/\/$/, ""))); return sitemap.ok && !other ? need(!lost.length, `In the sitemap but not linked: ${lost.join(", ")}`) : null; },
     "SEO-CRAWL-META-REFRESH": () => on(pages.filter((p) => p.html.querySelector('meta[http-equiv="refresh"]')), "Uses meta refresh"),
     "SEO-ONPAGE-TITLE-MISSING": () => on(pages.filter((p) => !title(p)), "No title"),
     "SEO-ONPAGE-TITLE-DUP": () => need(new Set(pages.map(title)).size === pages.length, "Two pages share a title"),
@@ -84,16 +84,16 @@ export async function auditSite(base: string, facts: { name: string; phone: stri
     "AEO-ANSWER-QHEADINGS": () => need(questions.length >= 3, `The home page answers ${questions.length} ${questions.length === 1 ? "question" : "questions"}; add at least 3 under "Questions customers ask"`),
     "AEO-SCHEMA-FAQ": () => (faq || questions.length ? need((faq?.mainEntity?.length ?? 0) > 0 && faq!.mainEntity!.every((q) => headings.includes(q.name?.trim() ?? "")), "Question markup is missing or does not match what visitors see") : null),
     "AEO-LOCAL-SCHEMA": () => { const missing = ["name", "telephone", "address", "openingHoursSpecification"].filter((k) => !business?.[k]); return need(!missing.length, `Business markup lacks: ${missing.join(", ")}. Fill in the business profile.`); },
-    "AEO-LOCAL-NAP": () => (facts.phone ? on(pages.filter((p) => !p.raw.includes(facts.phone)), "The phone number is missing or different") : { status: "warn", detail: "No phone number in the business profile" }),
+    "AEO-LOCAL-NAP": () => (other ? need(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|\b0\d{2,4}[\s-]?\d{6,8}\b/.test(home.text) || home.raw.includes("tel:"), "No phone number on the home page") : facts.phone ? on(pages.filter((p) => !p.raw.includes(facts.phone)), "The phone number is missing or different") : { status: "warn", detail: "No phone number in the business profile" }),
     "AEO-ENTITY-CLARITY": () => need(home.text.includes(facts.name) && home.words > 60 && !!desc(home), "The home page does not say plainly who you are"),
     "GEO-ACCESS-AI-SEARCH-BOTS": () => { const no = AI_SEARCH_BOTS.filter((b) => blocked(robots.body, b)); return need(!no.length, `Blocked: ${no.join(", ")}`); },
     "GEO-ACCESS-LLMSTXT": () => need(llms.ok && /^# \S/.test(llms.body), "No /llms.txt"),
     "GEO-ACCESS-NOJS": () => need(home.words > 40, "The words do not appear until scripts run"),
     "GEO-HTML-SEMANTIC": () => on(pages.filter((p) => !p.html.querySelector("main")), "The main content is not marked"),
-    "GEO-CITE-TRUST-PAGES": () => need(!!home.html.querySelector("#about") && !!home.html.querySelector("#visit"), "No About or contact section"),
+    "GEO-CITE-TRUST-PAGES": () => other ? need(home.html.querySelectorAll("a[href]").some((a) => /about|contact/i.test(`${a.getAttribute("href")} ${a.text}`)), "No About or contact page") : need(!!home.html.querySelector("#about") && !!home.html.querySelector("#visit"), "No About or contact section"),
     "GEO-CLAIM-FACTS-PAGE": () => need(llms.ok && llms.body.length > 200, "No single place lists the key facts"),
     "GEO-ENTITY-ORG-SCHEMA": () => { const missing = ["name", "url", "description"].filter((k) => !business?.[k]); return need(!missing.length, `Identity markup lacks: ${missing.join(", ")}`); },
-    "GEO-ENTITY-SAMEAS": () => need(facts.social > 0, "No Instagram, Facebook or Google profile links in the business profile"),
+    "GEO-ENTITY-SAMEAS": () => other ? need(home.html.querySelectorAll("a[href]").some((a) => /instagram|facebook|youtube|linkedin/i.test(a.getAttribute("href") ?? "")), "No links to social pages") : need(facts.social > 0, "No Instagram, Facebook or Google profile links in the business profile"),
   };
 
   const findings: AuditFinding[] = registry.ids.map((r) => {

@@ -42,8 +42,8 @@ export default function TabLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: t(agency ? "clients" : "home"), tabBarIcon: HomeIcon }} />
       <Tabs.Screen name="orders" options={{ title: t("orders"), tabBarIcon: OrdersIcon, href: ordering ? "/orders" : null, tabBarBadge: waiting || undefined, tabBarBadgeStyle: { backgroundColor: C.gold, color: C.ink } }} />
-      <Tabs.Screen name="inbox" options={{ title: t("inbox"), tabBarIcon: InboxIcon, href: agency ? null : "/inbox" }} />
-      <Tabs.Screen name="customers" options={{ title: t("customers"), tabBarIcon: PersonIcon, href: agency || ordering ? null : "/customers" }} />
+      <Tabs.Screen name="inbox" options={{ title: t("inbox"), tabBarIcon: InboxIcon, href: agency || !(me?.modules?.chatbot || me?.modules?.crm || me?.modules?.voice) ? null : "/inbox" }} />
+      <Tabs.Screen name="customers" options={{ title: t("customers"), tabBarIcon: PersonIcon, href: agency || ordering || !me?.modules?.crm ? null : "/customers" }} />
       <Tabs.Screen name="stock" options={{ title: t("stock"), tabBarIcon: StockIcon, href: agency ? null : "/stock" }} />
       <Tabs.Screen name="settings" options={{ title: t("settings"), tabBarIcon: SettingsIcon }} />
     </Tabs>

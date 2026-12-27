@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import {
-  VERTICAL_PRESETS, hasFeature, isOpen, orderingSchema, profileSchema, resolveOutlet,
+  VERTICAL_PRESETS, type FeatureChanges, isOpen, orderingSchema, profileSchema, resolveOutlet,
   type ItemAttributes, type ModuleFlags, type OrderDetail, type OrderLine, type OrderStatus, type OrderSummary, type Outlet, type PayWith, type Principal, type Quote, type QuoteProblem, type RiderJob, type TrackedOrder, type Vertical,
   type assignSchema, type moveOrderSchema, type placeOrderSchema, type quoteSchema, type riderDeliverSchema,
 } from "@accelsmb/core";
@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { takeStock } from "./batches";
 import { inBackground, saveLead, stopFollowups } from "./chat";
 import { tenantOf } from "./common";
+import { withSwitches } from "./switches";
 import { courierReady } from "./courier";
 import { getDb } from "./db";
 import { HttpError, notFound } from "./errors";
@@ -30,7 +31,7 @@ const after = (tenantId: string, orderId: string) => inBackground(async () => { 
 
 // ---- What a customer may do
 async function orderingSite(tx: Tx, id: string) {
-  const [t] = await tx.query<{ vertical: Vertical; modules: ModuleFlags; profile: unknown; ordering: unknown }>("select vertical, modules, profile, ordering from tenants where id = $1 and status <> 'suspended'", [id]);
+  const [row] = await tx.query<{ vertical: Vertical; modules: ModuleFlags; changes: FeatureChanges; profile: unknown; ordering: unknown }>("select vertical, modules, features as changes, profile, ordering from tenants where id = $1 and status <> 'suspended'", [id]), t = row && withSwitches(row);
   if (!t || !t.modules.ordering || !t.modules.website) throw notFound();
   const settings = orderingSchema.parse(t.ordering);
   return { ...t, settings, profile: profileSchema.parse(t.profile), prep: settings.prepMinutes ?? VERTICAL_PRESETS[t.vertical].prepSlaMinutes ?? 45 };
@@ -49,18 +50,18 @@ async function price(tx: Tx, id: string, b: Basket, online: boolean, phone?: str
   const rows = await tx.query<{ id: string; name: string; price: string; ok: boolean; left: number | null; attributes: ItemAttributes }>(
     `select c.id, c.name, c.price_paise as price, c.attributes, (select i.quantity from node_inventory i where i.node_id = $3 and i.item_id = c.id) as left, c.is_active and c.price_paise > 0 and not exists (select 1 from node_inventory i where i.node_id = $3 and i.item_id = c.id and not i.in_stock) as ok
      from catalog_items c where c.tenant_id = $1 and c.id = any($2::uuid[]) order by c.category, c.name, c.id`, [id, [...wanted.keys()], outlet?.id ?? null]);
-  const lines = rows.filter((r) => r.ok && (r.left === null || wanted.get(r.id)! <= r.left)).flatMap((r) => [...picks.values()].filter((p) => p.id === r.id).sort((a, z) => (a.option ?? 0) - (z.option ?? 0)).flatMap((p): OrderLine[] => {
+  const lines = rows.filter((r) => r.ok && (!r.attributes.needsRx || s.features.includes("prescriptions")) && (r.left === null || wanted.get(r.id)! <= r.left)).flatMap((r) => [...picks.values()].filter((p) => p.id === r.id).sort((a, z) => (a.option ?? 0) - (z.option ?? 0)).flatMap((p): OrderLine[] => {
     // An item sold in several sizes always means one of them; without a choice it is the first.
     const sizes = r.attributes.options ?? [], size = sizes[p.option ?? 0];
     if (sizes.length ? !size?.pricePaise : p.option) return [];
     return [size ? { id: r.id, name: `${r.name}, ${size.label}`, qty: p.qty, pricePaise: size.pricePaise, option: p.option ?? 0 } : { id: r.id, name: r.name, qty: p.qty, pricePaise: Number(r.price) }];
   }));
-  const needsRx = hasFeature(s.vertical, "prescriptions") && rows.some((r) => r.attributes.needsRx && lines.some((l) => l.id === r.id));
+  const needsRx = rows.some((r) => r.attributes.needsRx && lines.some((l) => l.id === r.id));
   const unavailable = [...wanted.keys()].filter((k) => !lines.some((l) => l.id === k));
   const subtotalPaise = lines.reduce((n, l) => n + l.qty * l.pricePaise, 0), feePaise = near?.feePaise ?? 0, km = near?.km ?? null;
   const coupon = b.coupon ? await findCoupon(tx, id, b.coupon, subtotalPaise, phone) : null, discountPaise = coupon?.discountPaise ?? 0, totalPaise = subtotalPaise - discountPaise + feePaise;
   const later = b.scheduledFor ? new Date(b.scheduledFor) : null;
-  const problem: QuoteProblem | null = later ? (hasFeature(s.vertical, "preorder") && laterFits(s, later) ? null : "time") : isOpen(s.profile.hours) === false ? "closed" : null;
+  const problem: QuoteProblem | null = later ? (s.features.includes("preorder") && laterFits(s, later) ? null : "time") : isOpen(s.profile.hours) === false ? "closed" : null;
   const other: QuoteProblem | null = !open.length ? "no_outlet" : b.fulfilment === "delivery" && b.place && !near ? "too_far" : !outlet ? "no_outlet" : unavailable.length ? "unavailable" : subtotalPaise < s.settings.minOrderPaise ? "minimum" : null;
   return {
     problem: problem ?? other, outlet: outlet && { id: outlet.id, name: outlet.name, address: outlet.address, phone: outlet.phone }, lines, unavailable, subtotalPaise, feePaise, discountPaise, couponOk: b.coupon ? !!coupon : null, couponId: coupon?.id ?? null, needsRx, totalPaise, km, prep: s.prep,

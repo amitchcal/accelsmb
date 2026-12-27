@@ -3,7 +3,7 @@ import { DAYS, normalisePhone, type Day } from "./domain.ts";
 import type { Hours } from "./schemas.ts";
 
 // ---- Where customers come from
-export const MEDIUMS = ["maps", "ads", "qr", "cold", "referral", "social", "website", "phone", "walkin", "other"] as const;
+export const MEDIUMS = ["maps", "search", "ai", "ads", "qr", "cold", "referral", "social", "website", "phone", "walkin", "other"] as const;
 export type Medium = (typeof MEDIUMS)[number];
 export const LINK_MEDIUMS = ["maps", "ads", "qr", "cold", "referral", "social", "website", "other"] as const;
 export const LINK_TARGETS = ["site", "order", "book", "club", "estimate", "whatsapp"] as const;
@@ -113,7 +113,7 @@ export const billSchema = z.object({ kind: z.enum(["estimate", "invoice"]), purp
   .refine((b) => b.discountPaise <= sumLines(b.lines), { message: "The discount is more than the total", path: ["discountPaise"] });
 export function sumLines(lines: { qty: number; pricePaise: number }[]) { return lines.reduce((n, l) => n + l.qty * l.pricePaise, 0); }
 /** What a visitor fills in for a bulk, corporate or bridal enquiry. */
-export const enquirySchema = z.object({ purpose: z.enum(["catering", "gifting", "bridal", "tests"]), name: words(80, 2), phone, day: day.nullable().default(null), people: z.number().int().min(1).max(20_000).default(1), items: z.array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(20_000) })).max(40).default([]), place: z.string().trim().max(400).default(""), note: z.string().trim().max(1000).default(""), consent: z.boolean().default(false) });
+export const enquirySchema = z.object({ purpose: z.enum(["catering", "gifting", "bridal", "tests"]), name: words(80, 2), phone, day: day.nullable().default(null), people: z.number().int().min(1).max(20_000).default(1), items: z.array(z.object({ id: z.uuid(), qty: z.number().int().min(1).max(20_000) })).max(40).default([]), place: z.string().trim().max(400).default(""), note: z.string().trim().max(1000).default(""), organisation: z.string().trim().max(160).default(""), consent: z.boolean().default(false) });
 export const tokenSchema = z.object({ token });
 export const billAnswerSchema = z.object({ token, accept: z.boolean() });
 export const billPaidSchema = z.object({ how: z.enum(["cash", "upi", "card", "bank"]) });
@@ -144,7 +144,7 @@ export const consentSchema = z.object({ callConsent: z.boolean().optional(), dnd
 export const mayCallNow = (at: Date) => { const h = Number(istTime(at).slice(0, 2)); return h >= 9 && h < 21; };
 export function nextCallTime(at: Date): Date { if (mayCallNow(at)) return at; const d = istDay(at); return Number(istTime(at).slice(0, 2)) < 9 ? atIst(d, "09:00") : atIst(addDays(d, 1), "09:00"); }
 export const posSaleSchema = z.object({ outletCode: z.string().trim().min(1).max(60), externalId: z.string().trim().min(1).max(120), channel: z.enum(["dine_in", "takeaway", "swiggy", "zomato", "other"]), totalPaise: paise, soldAt: z.iso.datetime({ offset: true }) });
-export const prospectSchema = z.object({ name: words(160, 2), phone: phone.nullable().default(null), email: z.email().nullable().default(null), city: z.string().trim().max(80).default(""), category: z.string().trim().max(80).default(""), notes: z.string().trim().max(2000).default("") });
+export const prospectSchema = z.object({ website: z.string().trim().max(300).default(""), name: words(160, 2), phone: phone.nullable().default(null), email: z.email().nullable().default(null), city: z.string().trim().max(80).default(""), category: z.string().trim().max(80).default(""), notes: z.string().trim().max(2000).default("") });
 export const updateProspectSchema = z.object({ stage: z.enum(["new", "contacted", "interested", "client", "lost"]), notes: z.string().trim().max(2000) }).partial();
 export const prospectCsvSchema = z.object({ csv: z.string().min(3).max(2_000_000) });
 export const prospectSearchSchema = z.object({ query: words(160, 3) });

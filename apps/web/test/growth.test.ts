@@ -53,7 +53,7 @@ afterAll(() => db.close());
 
 describe("where customers come from (ACQ-03, ACQ-04)", () => {
   it("counts a visit through a tagged link and credits the order to it", async () => {
-    await refused(call("POST", at("biryani", "/links"), { as: FOOD, body: { label: "Mine", medium: "qr", target: "order" } }), 403);
+    await refused(call("POST", at("biryani", "/links"), { as: BRANCH, body: { label: "Mine", medium: "qr", target: "order" } }), 403);
     const { id } = await post(ADMIN, "biryani", "/links", { label: "Sample leaflet", medium: "qr", target: "order" });
     const link = (await get<SourceLink[]>(FOOD, "biryani", "/links")).find((l) => l.id === id)!;
     const went = await follow(T.biryani!, "", link.code);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { VERTICAL_PRESETS, toolsFor, translate } from "@accelsmb/core";
+import { toolsFor, translate } from "@accelsmb/core";
 import { Tool } from "@/components/tools";
 import { HttpError } from "@/server/errors";
 import { listOutlets } from "@/server/outlets";
@@ -11,7 +11,7 @@ export default async function ClientToolPage({ params }: { params: Promise<{ id:
   const who = await requirePage("admin", "tenants.manage"), { id, tool } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const t = await getTenant(who, id).catch((e) => { if (e instanceof HttpError && e.status === 404) notFound(); throw e; });
-  const { capabilities } = await me(who), features = VERTICAL_PRESETS[t.vertical].features, tools = toolsFor({ capabilities, features, modules: t.modules }), found = tools.find((x) => x.id === tool);
+  const { capabilities } = await me(who), { features } = t, tools = toolsFor({ capabilities, features, modules: t.modules }), found = tools.find((x) => x.id === tool);
   if (!found) notFound();
   const outlets = (await listOutlets(who, id)).filter((o) => o.isActive).map(({ id, name }) => ({ id, name }));
   return (

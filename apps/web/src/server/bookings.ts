@@ -1,4 +1,4 @@
-import { addDays, atIst, customerText, detectLocale, freeSlots, istDay, istTime, nextAppointment, type Appointment, type AppointmentStatus, type BookingView, type Principal, type Resource, type bookSchema, type moveAppointmentSchema, type resourceSchema } from "@accelsmb/core";
+import { addDays, atIst, customerText, detectLocale, freeSlots, istDay, istTime, nextAppointment, type Appointment, type Feature, type AppointmentStatus, type BookingView, type Principal, type Resource, type bookSchema, type moveAppointmentSchema, type resourceSchema } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { alertBusiness } from "./alerts";
@@ -28,7 +28,8 @@ export const updateResource = (who: Principal, id: string, resourceId: string, v
 
 /** What visitors may book, with the services that go with it. */
 export const bookingChoices = (id: string) => as(bot(id), async (tx) => {
-  await openTenant(tx, id);
+  const t = await openTenant(tx, id);
+  if (!["bookings", "queue", "tables", "home_visits", "trials"].some((f) => t.features.includes(f as Feature))) return [];
   return tx.query<Resource & { outletName: string }>(`select ${RES}, n.name as "outletName" from resources r join nodes n on n.id = r.node_id and n.is_active where r.tenant_id = $1 and r.is_active order by r.kind, r.name, r.id`, [id]);
 });
 async function busy(tx: Tx, resourceId: string, day: string): Promise<{ from: Date; to: Date }[]> {
@@ -186,7 +187,7 @@ export async function chatBooking(id: string, channel: "whatsapp" | "web", exter
     const pick = /^\s*([1-3])\s*[.)]?\s*$/.exec(text)?.[1], flow = c?.flow?.kind === "book" && Date.parse(c.flow.until) > Date.now() ? c.flow : null;
     if (c && flow && pick) { await tx.query("update conversations set flow = null where id = $1", [c.id]); return { t, say: t.locale, choice: flow.choices[Number(pick) - 1], flow }; }
     const say = detectLocale(text, t.locale);
-    if (!WANTS.test(text) || !t.modules.chatbot) return null;
+    if (!WANTS.test(text) || !t.modules.chatbot || !["bookings", "queue", "tables", "home_visits", "trials"].some((f) => t.features.includes(f as Feature))) return null;
     const [r] = await tx.query<{ id: string; name: string; kind: string; advance: string }>("select id, name, kind, advance_paise as advance from resources where tenant_id = $1 and is_active and kind in ('appointment','table','trial') order by (kind = 'appointment') desc, name limit 1", [id]);
     if (!r) return null;
     if (Number(r.advance) > 0 || !c) return { t, text: `${customerText(say, "bookHere")} ${t.url}/book` };

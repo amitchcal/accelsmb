@@ -1,4 +1,5 @@
 import {
+  addFoundSchema, askSwitchSchema, baselineSchema, detailsSchema, finderSchema, mailboxSchema, organisationSchema, outreachMoveSchema, outreachSchema, prospectAuditSchema, searchCheckSchema, touchSchema, updateOrganisationSchema, visitSchema, warmupSchema,
   agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
   acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
@@ -30,6 +31,12 @@ import * as outlets from "./outlets";
 import { razorpayEvent, savePaymentKeys } from "./payments";
 import * as s from "./services";
 import * as site from "./site";
+import { askSwitch, requireSwitch, switchFor, switchesView } from "./switches";
+import * as reach from "./discovery";
+import * as orgs from "./organisations";
+import * as outreach from "./outreach";
+import * as growth from "./before-after";
+import { auditProspect, listProspectAudits } from "./prospect-audit";
 import * as hooks from "./webhooks";
 
 interface Ctx<B> { req: Request; who: Principal; params: Record<string, string>; body: B }
@@ -69,7 +76,10 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants", "tenants.manage", createTenantSchema, ({ who, body }) => s.createTenant(who, body)),
   route("GET", "/tenants/:tenant", "tenants.manage", null, ({ who, params }) => s.getTenant(who, params.tenant!)),
   route("PATCH", "/tenants/:tenant", "tenants.manage", updateTenantSchema, ({ who, params, body }) => s.updateTenant(who, params.tenant!, body)),
-  route("PUT", "/tenants/:tenant/profile", "profile.edit", profileSchema, ({ who, params, body }) => s.saveProfile(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/profile", "tenants.manage", profileSchema, ({ who, params, body }) => s.saveProfile(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/switches", "profile.edit", null, ({ who, params }) => switchesView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/switches/ask", "profile.edit", askSwitchSchema, ({ who, params, body }) => askSwitch(who, params.tenant!, body.key)),
+  route("PUT", "/tenants/:tenant/details", "profile.edit", detailsSchema, ({ who, params, body }) => s.saveDetails(who, params.tenant!, body)),
   route("GET", "/tenants/:tenant/catalog", "catalog.view", null, ({ who, params }) => s.listCatalog(who, params.tenant!)),
   route("POST", "/tenants/:tenant/catalog", "catalog.edit", catalogItemSchema, ({ who, params, body }) => s.createItem(who, params.tenant!, body)),
   route("PATCH", "/tenants/:tenant/catalog/:item", "catalog.edit", updateCatalogItemSchema, ({ who, params, body }) => s.updateItem(who, params.tenant!, params.item!, body)),
@@ -186,6 +196,26 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/orders/:order/courier", "orders.manage", null, ({ who, params }) => courier.bookCourier(who, params.tenant!, params.order!)),
   route("GET", "/tenants/:tenant/growth", "tenants.manage", null, ({ who, params }) => agency.getGrowth(who, params.tenant!)),
   route("PUT", "/tenants/:tenant/growth", "tenants.manage", growthSchema, ({ who, params, body }) => agency.saveGrowth(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/discovery", "reports.view", null, ({ who, params }) => reach.discovery(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/search-checks", "reports.view", searchCheckSchema, ({ who, params, body }) => reach.addSearchCheck(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/before-after", "reports.view", null, ({ who, params }) => growth.growthView(who, params.tenant!)),
+  route("PUT", "/tenants/:tenant/baseline", "reports.view", baselineSchema, ({ who, params, body }) => growth.saveBaseline(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/organisations", "corporate.use", null, ({ who, params }) => orgs.listOrganisations(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/organisations", "corporate.use", organisationSchema, ({ who, params, body }) => orgs.addOrganisation(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/organisations/import", "corporate.use", prospectCsvSchema, ({ who, params, body }) => orgs.importOrganisations(who, params.tenant!, body.csv)),
+  route("POST", "/tenants/:tenant/organisations/find", "corporate.use", finderSchema, ({ who, params, body }) => orgs.findOrganisations(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/organisations/add-found", "corporate.use", addFoundSchema, ({ who, params, body }) => orgs.addFound(who, params.tenant!, body)),
+  route("GET", "/tenants/:tenant/organisations/:organisation", "corporate.use", null, ({ who, params }) => orgs.getOrganisation(who, params.tenant!, params.organisation!)),
+  route("PATCH", "/tenants/:tenant/organisations/:organisation", "corporate.use", updateOrganisationSchema, ({ who, params, body }) => orgs.updateOrganisation(who, params.tenant!, params.organisation!, body)),
+  route("POST", "/tenants/:tenant/organisations/:organisation/touches", "corporate.use", touchSchema, ({ who, params, body }) => orgs.touch(who, params.tenant!, params.organisation!, body)),
+  route("GET", "/tenants/:tenant/outreach", "corporate.use", null, ({ who, params }) => outreach.outreachView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/outreach", "corporate.use", outreachSchema, ({ who, params, body }) => outreach.createOutreach(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/outreach/:campaign", "corporate.use", outreachSchema, ({ who, params, body }) => outreach.updateOutreach(who, params.tenant!, params.campaign!, body)),
+  route("POST", "/tenants/:tenant/outreach/:campaign/move", "corporate.use", outreachMoveSchema, ({ who, params, body }) => outreach.moveOutreach(who, params.tenant!, params.campaign!, body.to)),
+  route("PUT", "/tenants/:tenant/outreach-mailbox", "campaigns.approve", mailboxSchema, ({ who, params, body }) => outreach.saveMailbox(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/outreach-mailbox/warmup", "campaigns.approve", warmupSchema, ({ who, params, body }) => outreach.warmup(who, params.tenant!, body.step)),
+  route("GET", "/prospects/:prospect/audits", "tenants.manage", null, ({ who, params }) => listProspectAudits(who, params.prospect!)),
+  route("POST", "/prospects/:prospect/audits", "tenants.manage", prospectAuditSchema, ({ who, params, body }) => auditProspect(who, params.prospect!, body)),
   route("GET", "/economics", "tenants.manage", null, ({ who }) => insights.economics(who)),
   route("PUT", "/agency", "tenants.manage", agencySchema, ({ who, body }) => agency.saveAgency(who, body)),
   route("GET", "/prospects", "tenants.manage", null, ({ who }) => agency.listProspects(who)),
@@ -195,6 +225,7 @@ export const ROUTES: Route[] = [
   route("POST", "/prospects/search", "tenants.manage", prospectSearchSchema, ({ who, body }) => agency.findBusinesses(who, body.query)),
   route("PATCH", "/prospects/:prospect", "tenants.manage", updateProspectSchema, ({ who, params, body }) => agency.updateProspect(who, params.prospect!, body)),
 
+  route("POST", "/site/:site/visit", "public", visitSchema, ({ params, body, req }) => sources.visit(params.site!, body, req)),
   route("POST", "/site/:site/lead", "public", incomingLeadSchema, ({ params, body, req }) => incoming.formLead(params.site!, body, sources.sourceOf(req))),
   route("POST", "/site/:site/club", "public", clubSchema, ({ params, body, req }) => rewards.joinClub(params.site!, body, sources.sourceOf(req))),
   route("POST", "/site/:site/slots", "public", slotsSchema, ({ params, body }) => bookings.slots(params.site!, body.resourceId, body.day)),
@@ -209,7 +240,9 @@ export const ROUTES: Route[] = [
   route("POST", "/site/:site/bill/practice-pay", "public", tokenSchema, ({ params, body }) => bills.practicePayBill(params.site!, body.token)),
   route("POST", "/site/:site/files", "public", uploadSchema, ({ params, body, req }) => files.upload(params.site!, body, sources.sourceOf(req))),
   route("POST", "/site/:site/report", "public", openReportSchema, ({ params, body }) => files.openReport(params.site!, body.token, body.digits)),
-  route("POST", "/unsubscribe", "public", tokenSchema, ({ body }) => email.unsubscribe(body.token)),
+  route("POST", "/unsubscribe", "public", tokenSchema, async ({ body }) => { if (!(await outreach.stopByToken(body.token))) await email.unsubscribe(body.token); }),
+  // The "Unsubscribe" button that Gmail and others show beside a letter posts here directly.
+  route("POST", "/outreach/stop/:token", "public", null, async ({ params }) => { if (!(await outreach.stopByToken(params.token!))) throw notFound(); }),
 
   // Open to website visitors. Each checks that the client's site is live and limits how often it can be used.
   route("GET", "/media/:media", "public", null, ({ params }) => site.mediaFile(params.media!)),
@@ -256,7 +289,7 @@ function match(r: Route, parts: string[]): Record<string, string> | null {
   if (r.path.length !== parts.length) return null;
   const params: Record<string, string> = {};
   for (const [i, p] of r.path.entries()) {
-    if (p.startsWith(":")) { if (!UUID.test(parts[i]!)) return null; params[p.slice(1)] = parts[i]!; } else if (p !== parts[i]) return null;
+    if (p.startsWith(":")) { if (!(p === ":token" ? /^[\w-]{16,64}$/ : UUID).test(parts[i]!)) return null; params[p.slice(1)] = parts[i]!; } else if (p !== parts[i]) return null;
   }
   return params;
 }
@@ -287,6 +320,9 @@ export async function handle(req: Request): Promise<Response> {
       if (r.access !== "signed-in" && !can(who, r.access)) throw forbidden();
       if (params.tenant && !canAccessTenant(who, params.tenant)) throw notFound();
     }
+    // A feature that is off is off here too, not only hidden from the screens. The agency's own settings stay open.
+    const needs = r.access === "tenants.manage" ? null : switchFor(r.path);
+    if (needs) await requireSwitch((params.tenant ?? params.site)!, needs);
     let body: unknown;
     if (r.body) {
       const parsed = r.body.safeParse(await req.json().catch(() => undefined));

@@ -1,12 +1,16 @@
 import type { MessageStatus } from "./api.ts";
 import { LOCALES, type Locale } from "./domain.ts";
 import { TOOL_TEXTS } from "./i18n-tools.ts";
+import { REACH_TEXTS } from "./i18n-reach.ts";
+import { SWITCH_TEXTS } from "./i18n-switches.ts";
 
 export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हिन्दी", bn: "বাংলা", hinglish: "Hinglish" };
 
 /** Order of each row: English, Hindi, Bengali, Hinglish. A missing translation is a type error. */
 const T = {
   ...TOOL_TEXTS,
+  ...SWITCH_TEXTS,
+  ...REACH_TEXTS,
   signIn: ["Sign in", "साइन इन करें", "সাইন ইন করুন", "Sign in karein"],
   phone: ["Mobile number", "मोबाइल नंबर", "মোবাইল নম্বর", "Mobile number"],
   sendCode: ["Send code", "कोड भेजें", "কোড পাঠান", "Code bhejein"],
@@ -203,6 +207,7 @@ export const isLocale = (v: unknown): v is Locale => LOCALES.includes(v as Local
 export const translate = (locale: Locale, key: MessageKey): string => T[key][LOCALES.indexOf(locale)]!;
 
 /** Maps an API error to a sentence the owner can read in their language. */
+const REACH_ERRORS = { switched_off: "switchedOff", last_owner: "lastOwner", free_mail: "freeMail", need_password: "mailboxRefused", mailbox_refused: "mailboxRefused", no_mailbox: "noMailbox", mailbox_problem: "why_mailbox", not_warm: "notWarm", pause_first: "pauseFirst", organisation_exists: "taken", no_place: "noPlace", finder_down: "finderDown" } as const satisfies Record<string, MessageKey>;
 export function errorKey(e: unknown): MessageKey {
   const code = (e as { code?: string } | null)?.code;
   if (code === "offline") return "offline";
@@ -212,6 +217,8 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "code_locked") return "riderLocked";
   if (code === "order_changed") return "orderChanged";
   if (code === "window_closed") return "windowClosed";
+  const reach = code && Object.hasOwn(REACH_ERRORS, code) ? REACH_ERRORS[code as keyof typeof REACH_ERRORS] : null;
+  if (reach) return reach;
   if (code === "slot_taken") return "slotTaken";
   if (code === "party_too_large") return "tooManyPeople";
   if (code === "not_enough_points") return "fewPoints";

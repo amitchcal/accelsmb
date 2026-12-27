@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { addDays, addMonths, formatPaise, hasFeature, istDay, sumLines, type Bill, type BillLine, type BillPurpose, type BillView, type PayWith, type Principal, type billSchema, type enquirySchema, type membershipSchema } from "@accelsmb/core";
+import { addDays, addMonths, formatPaise, istDay, sumLines, type Bill, type BillLine, type BillPurpose, type BillView, type PayWith, type Principal, type billSchema, type enquirySchema, type membershipSchema } from "@accelsmb/core";
+import { linkOrganisation } from "./organisations";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { alertBusiness } from "./alerts";
@@ -97,13 +98,14 @@ export const startMembership = (who: Principal, id: string, v: z.output<typeof m
 export async function enquire(id: string, v: z.output<typeof enquirySchema>, channel = "web", link: string | null = null): Promise<{ token: string | null }> {
   const out = await as(bot(id), async (tx) => {
     const t = channel === "web" ? await openTenant(tx, id) : await tenantOf(tx, id);
-    if (!hasFeature(t.vertical, v.purpose)) throw notFound();
+    if (!t.features.includes(v.purpose) || !t.modules.bills) throw notFound();
     if ((await tx.query("select 1 from bills where tenant_id = $1 and kind = 'estimate' and created_at > now() - interval '10 minutes'", [id])).length >= 40) throw new HttpError(429, "rate_limited", "Please try again in a few minutes");
     const lead = await saveLead(tx, id, { phone: v.phone, name: v.name, source: channel === "web" ? "estimate" : channel, consent: v.consent, link });
     const rows = v.items.length ? await tx.query<{ id: string; name: string; price: number }>("select id, name, price_paise::float8 as price from catalog_items where tenant_id = $1 and is_active and price_paise > 0 and id = any($2::uuid[])", [id, v.items.map((i) => i.id)]) : [];
     const lines: BillLine[] = v.items.flatMap((i) => { const r = rows.find((x) => x.id === i.id); return r ? [{ name: r.name, qty: i.qty, pricePaise: r.price }] : []; });
     if (!lines.length && v.purpose === "catering" && t.growth.cateringPerPlatePaise) lines.push({ name: "Catering, per plate", qty: v.people, pricePaise: t.growth.cateringPerPlatePaise });
-    const about = [`${v.people} people`, v.day, v.place, v.note].filter(Boolean).join(", ");
+    const about = [v.organisation, `${v.people} people`, v.day, v.place, v.note].filter(Boolean).join(", ");
+    if (v.organisation && t.modules.corporate) await linkOrganisation(tx, id, lead.id, v);
     await tx.query("update leads_crm set notes = left(concat_ws(E'\\n', nullif(notes, ''), $3::text), 4000), stage = case when stage = 'new' then 'contacted' else stage end where tenant_id = $1 and id = $2", [id, lead.id, `${v.purpose} enquiry: ${about}`]);
     if (!lines.length) return { token: null, send: null, leadId: lead.id, total: 0 };
     const b = await makeBill(tx, id, { kind: "estimate", purpose: v.purpose, leadId: lead.id, title: { catering: "Catering", gifting: "Corporate gifting", bridal: "Bridal package", tests: "Tests" }[v.purpose], lines, validUntil: addDays(istDay(), 15), details: { people: v.people, day: v.day, place: v.place }, note: v.note });

@@ -7,12 +7,12 @@ import { Tabs, type TabItem } from "./tabs";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const who = await requirePage("app");
-  const locale = who.locale as Locale, mine = await me(who), ordering = !!mine.modules?.ordering && can(who, "orders.manage");
+  const locale = who.locale as Locale, mine = await me(who), m = mine.modules, ordering = !!m?.ordering && can(who, "orders.manage"), talks = !!(m?.chatbot || m?.crm || m?.voice);
   const tabs: TabItem[] = [
-    { href: "/app", icon: "home", label: translate(locale, "home") }, ...(ordering ? [{ href: "/app/orders", icon: "orders" as const, label: translate(locale, "orders") }] : []), { href: "/app/inbox", icon: "inbox", label: translate(locale, "inbox") },
-    { href: "/app/customers", icon: "customers", label: translate(locale, "customers"), wide: ordering }, { href: "/app/stock", icon: "stock", label: translate(locale, "stock") },
+    { href: "/app", icon: "home", label: translate(locale, "home") }, ...(ordering ? [{ href: "/app/orders", icon: "orders" as const, label: translate(locale, "orders") }] : []), ...(talks ? [{ href: "/app/inbox", icon: "inbox" as const, label: translate(locale, "inbox") }] : []),
+    ...(m?.crm ? [{ href: "/app/customers", icon: "customers" as const, label: translate(locale, "customers"), wide: ordering }] : []), { href: "/app/stock", icon: "stock", label: translate(locale, "stock") },
     // A phone has room for five; Settings links to the others there.
-    { href: "/app/feedback", icon: "feedback", label: translate(locale, "feedback"), wide: true },
+    ...(m?.reviews ? [{ href: "/app/feedback", icon: "feedback" as const, label: translate(locale, "feedback"), wide: true }] : []),
     ...(can(who, "staff.view") ? [{ href: "/app/team", icon: "team" as const, label: translate(locale, "team"), wide: true }] : []),
     ...toolsFor(mine).map((x) => ({ href: `/app/${x.id}`, icon: x.id, label: translate(locale, x.label), wide: true })),
     { href: "/app/settings", icon: "settings", label: translate(locale, "settings") },

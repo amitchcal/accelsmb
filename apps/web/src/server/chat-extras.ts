@@ -1,4 +1,4 @@
-import { customerText, detectLocale, hasFeature, istTime, type FileKind, type Vertical } from "@accelsmb/core";
+import { customerText, detectLocale, istTime, type Feature, type FileKind } from "@accelsmb/core";
 import { basketUrl, matchItems, readList } from "./basket";
 import { chatBooking } from "./bookings";
 import { replyNow, type Incoming } from "./chat";
@@ -23,18 +23,18 @@ export async function quickReply(tenantId: string, m: Incoming, _leadId: string 
   return m.channel === "instagram" ? null : chatBooking(tenantId, m.channel, m.externalId, m.text, phone ? { phone, name: m.name ?? "" } : null);
 }
 
-const expects = (v: Vertical): Exclude<FileKind, "report"> => (hasFeature(v, "lists") ? "list" : hasFeature(v, "tests") ? "lab_slip" : hasFeature(v, "prescriptions") ? "prescription" : hasFeature(v, "doubts") ? "doubt" : "photo");
+const expects = (f: Feature[]): Exclude<FileKind, "report"> => (f.includes("lists") ? "list" : f.includes("tests") ? "lab_slip" : f.includes("prescriptions") ? "prescription" : f.includes("doubts") ? "doubt" : "photo");
 /** Keeps a picture sent on WhatsApp, reads it, and turns a shopping list into a basket. A person checks everything else (BOT-05). */
 export async function takePicture(tenantId: string, p: { conversationId: string; leadId: string | null; mediaId: string; providerId: string }): Promise<void> {
   const media = await fetchMedia(p.mediaId), bytes = await tidyPicture(media.bytes);
   const { t, fileId } = await as(bot(tenantId), async (tx) => {
     const t = await tenantOf(tx, tenantId);
-    return { t, fileId: await storeFile(tx, tenantId, { leadId: p.leadId, conversationId: p.conversationId, kind: expects(t.vertical), mime: "image/webp", bytes, providerId: p.providerId }) };
+    return { t, fileId: await storeFile(tx, tenantId, { leadId: p.leadId, conversationId: p.conversationId, kind: expects(t.features), mime: "image/webp", bytes, providerId: p.providerId }) };
   });
   if (!fileId) return;
   const reading = await readFile(tenantId, fileId);
   if (reading) await as(bot(tenantId), (tx) => tx.query("update conversations set summary = left($3, 400) where tenant_id = $1 and id = $2", [tenantId, p.conversationId, `Picture: ${reading}`]));
-  const list = reading && t.modules.ordering && expects(t.vertical) === "list" ? await as(bot(tenantId), (tx) => matchItems(tx, tenantId, readList(reading))) : null;
+  const list = reading && t.modules.ordering && expects(t.features) === "list" ? await as(bot(tenantId), (tx) => matchItems(tx, tenantId, readList(reading))) : null;
   await replyNow(tenantId, p.conversationId, list?.items.length
     ? `${customerText(t.locale, "finishOrder")} ${basketUrl(t, list.items, "whatsapp")}${list.unknown.length ? `\n${customerText(t.locale, "notFoundItems")} ${list.unknown.join(", ")}` : ""}`
     : customerText(t.locale, "gotPicture"));

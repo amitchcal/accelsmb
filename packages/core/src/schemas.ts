@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DAYS, LEAD_STAGES, LOCALES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, normalisePhone } from "./domain.ts";
+import { DAYS, FEATURES, LEAD_STAGES, LOCALES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, normalisePhone } from "./domain.ts";
 import type { Zone } from "./geofence.ts";
 import { ORDER_STATUSES } from "./order-machine.ts";
 import { TOGGLES } from "./rbac.ts";
@@ -25,6 +25,8 @@ export const profileSchema = z.object({
   email: z.union([z.literal(""), z.email()]).default(""),
   address: z.string().trim().max(400).default(""),
   city: z.string().trim().max(80).default(""),
+  /** The neighbourhoods really served, by the names people use. */
+  areas: z.array(z.string().trim().min(2).max(60)).max(20).default([]),
   googleReviewUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default(""),
   hours: hoursSchema.default({}),
   mapsUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default(""),
@@ -41,6 +43,8 @@ export const createTenantSchema = z.object({
   ownerPhone: phoneSchema,
   monthlyBudgetPaise: paise.default(500_000),
   retainerPaise: paise.default(0),
+  /** The prospect this client was. Its audit becomes the "before" of the new client. */
+  prospectId: z.uuid().nullable().default(null),
 });
 export const updateTenantSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -48,7 +52,9 @@ export const updateTenantSchema = z.object({
   status: z.enum(TENANT_STATUSES),
   customDomain: domainSchema.nullable(),
   defaultLocale: z.enum(LOCALES),
-  modules: z.record(z.enum(MODULE_FLAGS), z.boolean()),
+  /** Only the switches that change; the rest stay as they are. */
+  modules: z.partialRecord(z.enum(MODULE_FLAGS), z.boolean()),
+  features: z.partialRecord(z.enum(FEATURES), z.boolean()),
   monthlyBudgetPaise: paise,
   retainerPaise: paise,
   whatsappPhoneNumberId: z.string().trim().regex(/^\d{5,25}$/, "This is a number from Meta, not a phone number").nullable(),
@@ -97,11 +103,11 @@ export const togglesSchema = z.object(Object.fromEntries(TOGGLES.map((t) => [t, 
 export const createStaffSchema = z.object({
   name: z.string().trim().min(2).max(120),
   phone: phoneSchema,
-  role: z.enum(["operator", "delegated_manager"]),
+  role: z.enum(["operator", "delegated_manager", "owner"]),
   toggles: togglesSchema.default({}),
   outletId: z.uuid().nullable().default(null),
 });
-export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager"]), toggles: togglesSchema, isActive: z.boolean(), getsBrief: z.boolean(), outletId: z.uuid().nullable() }).partial();
+export const updateStaffSchema = z.object({ role: z.enum(["operator", "delegated_manager", "owner"]), toggles: togglesSchema, isActive: z.boolean(), getsBrief: z.boolean(), outletId: z.uuid().nullable() }).partial();
 
 /** How a client takes orders. `prepMinutes: null` means the usual time for that kind of business. */
 export const orderingSchema = z.object({

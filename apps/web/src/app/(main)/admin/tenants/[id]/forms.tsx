@@ -1,21 +1,19 @@
 "use client";
 import { useState } from "react";
-import { DAYS, LOCALES, LOCALE_NAMES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, VERTICAL_PRESETS, rupeesToPaise, type BusinessProfile, type ModuleFlag, type TenantDetail } from "@accelsmb/core";
+import { DAYS, LOCALES, LOCALE_NAMES, TENANT_STATUSES, VERTICALS, VERTICAL_PRESETS, rupeesToPaise, type BusinessProfile, type TenantDetail } from "@accelsmb/core";
 import { Field, Note, Switch, api, useAction } from "@/components/client";
 
-const MODULE_NAMES: Record<ModuleFlag, string> = { website: "Website", chatbot: "AI chatbot", voice: "AI voice", crm: "CRM", reviews: "Reviews", ordering: "Ordering", campaigns: "Campaigns", payments: "Payments" };
 const DAY_NAMES = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
 export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
   const { busy, note, run } = useAction();
-  const [modules, setModules] = useState(t.modules);
   return (
     <form className="panel grid gap-5 p-5" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       const status = String(f.get("status"));
       if (status === "suspended" && t.status !== "suspended" && !confirm(`Suspend ${t.name}? Its staff will be signed out until you reactivate it. No data is deleted.`)) return;
-      void run(() => api.updateTenant(t.id, { name: f.get("name"), vertical: f.get("vertical"), status, customDomain: String(f.get("domain")).trim() || null, defaultLocale: f.get("locale"), modules, monthlyBudgetPaise: rupeesToPaise(Number(f.get("budget"))), retainerPaise: rupeesToPaise(Number(f.get("retainer"))), whatsappPhoneNumberId: String(f.get("waId")).trim() || null, voiceAgentId: String(f.get("voiceAgent")).trim() || null, voiceNumber: String(f.get("voiceNumber")).trim() || null }));
+      void run(() => api.updateTenant(t.id, { name: f.get("name"), vertical: f.get("vertical"), status, customDomain: String(f.get("domain")).trim() || null, defaultLocale: f.get("locale"), monthlyBudgetPaise: rupeesToPaise(Number(f.get("budget"))), retainerPaise: rupeesToPaise(Number(f.get("retainer"))), whatsappPhoneNumberId: String(f.get("waId")).trim() || null, voiceAgentId: String(f.get("voiceAgent")).trim() || null, voiceNumber: String(f.get("voiceNumber")).trim() || null }));
     }}>
       <h2 className="text-xl font-bold">Settings</h2>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -34,9 +32,6 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
         <Field label="Bolna agent id" hint="Links finished AI calls to this client.">{(p) => <input {...p} name="voiceAgent" defaultValue={t.voiceAgentId ?? ""} autoCapitalize="none" spellCheck={false} />}</Field>
         <Field label="Number customers call" hint="Links missed calls to this client.">{(p) => <input {...p} name="voiceNumber" type="tel" defaultValue={t.voiceNumber ?? ""} />}</Field>
       </div>
-      <fieldset><legend className="font-semibold">Modules</legend>
-        <div className="mt-1 grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4">{MODULE_FLAGS.map((m) => <div key={m} className="flex items-center justify-between"><span>{MODULE_NAMES[m]}</span><Switch on={modules[m]} label={MODULE_NAMES[m]} onChange={(v) => setModules({ ...modules, [m]: v })} /></div>)}</div>
-      </fieldset>
       <div className="flex flex-wrap items-center gap-4"><button className="btn-main" disabled={busy}>Save settings</button><Note note={note} /></div>
     </form>
   );

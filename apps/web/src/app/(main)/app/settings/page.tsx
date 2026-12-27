@@ -6,5 +6,5 @@ import { SettingsPanel } from "./panel";
 export const metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const who = await requirePage("app"), mine = await me(who);
-  return <SettingsPanel name={who.name} phone={who.phone} locale={who.locale as Locale} pushKey={pushPublicKey()} team={can(who, "staff.view")} ordering={!!mine.modules?.ordering} tools={toolsFor(mine)} />;
+  return <SettingsPanel name={who.name} phone={who.phone} locale={who.locale as Locale} pushKey={pushPublicKey()} team={can(who, "staff.view")} ordering={!!mine.modules?.ordering} reviews={!!mine.modules?.reviews} crm={!!mine.modules?.crm} tools={toolsFor(mine)} />;
 }

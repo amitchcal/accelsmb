@@ -71,7 +71,7 @@ export async function sendCampaigns(now = new Date()): Promise<number> {
   if (h < 9 || h >= 21) return 0;
   const db = await getDb(), gap = Number(process.env.CAMPAIGN_GAP_MS ?? (process.env.META_WA_ACCESS_TOKEN ? 2000 : 0));
   const due = await db.system((tx) => tx.query<{ id: string; tenantId: string }>(
-    `select c.id, c.tenant_id as "tenantId" from campaigns c join tenants t on t.id = c.tenant_id and t.status <> 'suspended' and t.modules->>'campaigns' = 'true' where c.status in ('approved','sending') and c.send_at <= $1
+    `select c.id, c.tenant_id as "tenantId" from campaigns c join tenants t on t.id = c.tenant_id and t.status <> 'suspended' and t.modules->>'campaigns' = 'true' and t.modules->>'crm' = 'true' where c.status in ('approved','sending') and c.send_at <= $1
        and coalesce((select sum(cost_paise) from usage_ledger u where u.tenant_id = t.id and u.recorded_at >= date_trunc('month', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'), 0) < t.monthly_budget_paise order by c.send_at limit 20`, [now.toISOString()]));
   let sent = 0;
   for (const c of due) try {

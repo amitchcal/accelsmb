@@ -1,13 +1,13 @@
 export const LOCALES = ["en", "hi", "bn", "hinglish"] as const;
 export type Locale = (typeof LOCALES)[number];
 
-export const ROLES = ["agency_admin", "operator", "delegated_manager"] as const;
+export const ROLES = ["agency_admin", "owner", "delegated_manager", "operator"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const TENANT_STATUSES = ["trial", "active", "suspended"] as const;
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
-export const MODULE_FLAGS = ["website", "chatbot", "voice", "crm", "reviews", "ordering", "campaigns", "payments"] as const;
+export const MODULE_FLAGS = ["website", "chatbot", "voice", "crm", "reviews", "ordering", "campaigns", "payments", "coupons", "sequences", "links", "club", "google", "insights", "bills", "files", "staffday", "support", "discovery", "corporate"] as const;
 export type ModuleFlag = (typeof MODULE_FLAGS)[number];
 export type ModuleFlags = Record<ModuleFlag, boolean>;
 
@@ -23,6 +23,8 @@ export interface VerticalPreset {
   label: string;
   /** The schema.org type search engines are told. */
   schemaType: string;
+  /** What people type when they look for such a place. */
+  searchWord: string;
   inventoryMode: InventoryMode;
   fulfillmentModes: FulfillmentMode[];
   prepSlaMinutes: number | null;
@@ -31,25 +33,29 @@ export interface VerticalPreset {
   features: Feature[];
 }
 
-const base: ModuleFlags = { website: true, chatbot: true, voice: true, crm: true, reviews: true, ordering: false, campaigns: false, payments: false };
+const base: ModuleFlags = { website: true, chatbot: true, voice: true, crm: true, reviews: true, ordering: false, campaigns: false, payments: false, coupons: true, sequences: true, links: true, club: true, google: true, insights: true, bills: true, files: true, staffday: true, support: true, discovery: true, corporate: false };
 const shop: ModuleFlags = { ...base, ordering: true, payments: true };
+/** Shops that also cook or pack for offices and parties. */
+const party: ModuleFlags = { ...shop, corporate: true };
 
 /** Adding a vertical means adding an entry here. Nothing else in the code may branch on the vertical's name. */
 export const VERTICAL_PRESETS = {
-  food_chain: { label: "Food chain", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop, features: ["catering", "till", "tables"] },
-  restaurant: { label: "Restaurant", schemaType: "Restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: shop, features: ["tables", "bookings", "catering", "till"] },
-  sweet_shop: { label: "Sweet shop", schemaType: "Bakery", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop, features: ["preorder", "gifting"] },
-  grocery: { label: "Grocery", schemaType: "GroceryStore", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop, features: ["batches", "lists", "refills"] },
-  pharmacy: { label: "Pharmacy", schemaType: "Pharmacy", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop, features: ["batches", "prescriptions", "refills"] },
-  gym: { label: "Gym", schemaType: "ExerciseGym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["memberships", "trials", "bookings"] },
-  salon: { label: "Salon", schemaType: "BeautySalon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["bookings", "home_visits", "bridal", "revisit"] },
-  clinic: { label: "Clinic", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["queue", "bookings", "home_visits", "prescriptions", "revisit"] },
-  coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["trials", "bookings", "progress", "doubts", "memberships"] },
-  lab: { label: "Clinical lab", schemaType: "MedicalClinic", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["home_visits", "bookings", "tests", "prescriptions", "reports"] },
+  food_chain: { label: "Food chain", schemaType: "Restaurant", searchWord: "restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: party, features: ["catering", "till", "tables"] },
+  restaurant: { label: "Restaurant", schemaType: "Restaurant", searchWord: "restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: party, features: ["tables", "bookings", "catering", "till"] },
+  sweet_shop: { label: "Sweet shop", schemaType: "Bakery", searchWord: "sweet shop", inventoryMode: "toggle", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: party, features: ["preorder", "gifting"] },
+  grocery: { label: "Grocery", schemaType: "GroceryStore", searchWord: "grocery store", inventoryMode: "counted", fulfillmentModes: ["instant", "slot", "pickup"], prepSlaMinutes: 20, orderAttachments: true, modules: shop, features: ["batches", "lists", "refills"] },
+  pharmacy: { label: "Pharmacy", schemaType: "Pharmacy", searchWord: "medicine shop", inventoryMode: "counted", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 30, orderAttachments: true, modules: shop, features: ["batches", "prescriptions", "refills"] },
+  gym: { label: "Gym", schemaType: "ExerciseGym", searchWord: "gym", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["memberships", "trials", "bookings"] },
+  salon: { label: "Salon", schemaType: "BeautySalon", searchWord: "beauty salon", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["bookings", "home_visits", "bridal", "revisit"] },
+  clinic: { label: "Clinic", schemaType: "MedicalClinic", searchWord: "doctor", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["queue", "bookings", "home_visits", "prescriptions", "revisit"] },
+  coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", searchWord: "coaching centre", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["trials", "bookings", "progress", "doubts", "memberships"] },
+  lab: { label: "Clinical lab", schemaType: "MedicalClinic", searchWord: "blood test", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["home_visits", "bookings", "tests", "prescriptions", "reports"] },
 } satisfies Record<string, VerticalPreset>;
 export type Vertical = keyof typeof VERTICAL_PRESETS;
-export const hasFeature = (v: Vertical, f: Feature) => (VERTICAL_PRESETS[v].features as Feature[]).includes(f);
 export const VERTICALS = Object.keys(VERTICAL_PRESETS) as [Vertical, ...Vertical[]];
+
+/** A public host name such as example.in; never a bare number address or a name inside our own network. */
+export const domainText = (s: string) => /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(s) && !/\.(local|internal|localhost|lan|home|test)$/i.test(s);
 
 export const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Day = (typeof DAYS)[number];

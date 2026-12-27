@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { customerText, hasFeature } from "@accelsmb/core";
+import { customerText } from "@accelsmb/core";
 import { pickupPlaces } from "@/server/orders";
 import { findSite, needSite, pageMeta } from "@/server/storefront";
 import { SiteFooter } from "../footer";
@@ -20,7 +20,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   // A basket from WhatsApp or a call arrives as "item:quantity" pairs. Anything unknown is ignored.
   const basket = Object.fromEntries((typeof q.items === "string" ? q.items : "").split(",").map((p) => p.split(":")).filter(([id, n]) => known.has(id ?? "") && /^[1-9]\d?$/.test(n ?? "")).map(([id, n]) => [sized.has(id!) ? `${id}:0` : id!, Math.min(50, Number(n))]));
   return (
-    <><OrderForm siteId={s.id} name={s.name} base={base} locale={s.locale} items={rows} preorder={hasFeature(s.vertical, "preorder")} outlets={await pickupPlaces(s.id)} given={basket} channel={q.from === "whatsapp" || q.from === "voice" ? q.from : "pwa"} phone={s.profile.phone} />
+    <><OrderForm siteId={s.id} name={s.name} base={base} locale={s.locale} items={rows} preorder={s.features.includes("preorder")} outlets={await pickupPlaces(s.id)} given={basket} channel={q.from === "whatsapp" || q.from === "voice" ? q.from : "pwa"} phone={s.profile.phone} />
       <SiteFooter site={s} base={base} /></>
   );
 }

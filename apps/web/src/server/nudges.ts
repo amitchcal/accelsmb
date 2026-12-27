@@ -56,17 +56,17 @@ export async function planNudges(tenantId: string, now = new Date()): Promise<nu
       const offer = percent ? `${percent}% off with code ${(await giveCoupon(tx, tenantId, { leadId: r.leadId, reason: "winback", kind: "percent", value: percent, days: 14, label: `Come back after ${step} days` })).code}.` : "We would be glad to see you again.";
       await plan({ leadId: r.leadId, kind: "winback", ref, template: "accelsmb_winback", params: [t.name, offer, t.modules.ordering ? `${t.url}/order` : t.url] });
     }
-    for (const r of await tx.query<Row & { id: string; plan: string; ends: string; left: number }>(
+    if (t.features.includes("memberships")) for (const r of await tx.query<Row & { id: string; plan: string; ends: string; left: number }>(
       `select m.lead_id as "leadId", m.id, m.plan, to_char(m.expires_on, 'DD Mon YYYY') as ends, (m.expires_on - $2::date) as left from memberships m where m.tenant_id = $1 and m.status = 'active' and (m.expires_on - $2::date) in (7, 1, 0, -3)
          and not exists (select 1 from memberships n where n.lead_id = m.lead_id and n.status = 'active' and n.expires_on > m.expires_on) limit 500`, [tenantId, today])) {
       const { renewalInvoice } = await import("./bills");
       await plan({ leadId: r.leadId, kind: "renewal", ref: `renewal:${r.id}:${r.left}`, template: "accelsmb_renewal", params: [t.name, r.plan, r.ends, `${t.url}/bill/${await renewalInvoice(tx, tenantId, r.id)}`] });
     }
-    for (const r of await tx.query<Row & { days: number; last: string }>(
+    if (t.features.includes("memberships")) for (const r of await tx.query<Row & { days: number; last: string }>(
       `select m.lead_id as "leadId", $2::date - greatest(max(m.starts_on), max(c.day)) as days, greatest(max(m.starts_on), max(c.day))::text as last from memberships m left join checkins c on c.lead_id = m.lead_id
        where m.tenant_id = $1 and m.status = 'active' and $2::date between m.starts_on and m.expires_on group by m.lead_id having $2::date - greatest(max(m.starts_on), max(c.day)) between $3 and $3 + 2 limit 500`, [tenantId, today, t.growth.absentDays]))
       await plan({ leadId: r.leadId, kind: "absent", ref: `absent:${r.leadId}:${r.last}`, template: "accelsmb_absent", params: [t.name, String(r.days)] });
-    if (t.modules.ordering) for (const r of await tx.query<Row & { orderId: string; itemId: string; name: string }>(
+    if (t.modules.ordering && t.features.includes("refills")) for (const r of await tx.query<Row & { orderId: string; itemId: string; name: string }>(
       // Three days before the usual pack runs out, unless it was bought again since.
       `select o.lead_id as "leadId", o.id as "orderId", c.id as "itemId", c.name from orders o cross join lateral jsonb_array_elements(o.items) i join catalog_items c on c.tenant_id = o.tenant_id and c.id = (i->>'id')::uuid
        where o.tenant_id = $1 and o.status = 'DELIVERED' and o.lead_id is not null and (c.attributes->>'cycleDays')::int > 3 and $2::date - (o.created_at at time zone 'Asia/Kolkata')::date between (c.attributes->>'cycleDays')::int - 3 and (c.attributes->>'cycleDays')::int

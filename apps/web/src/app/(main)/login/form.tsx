@@ -27,7 +27,7 @@ export function LoginForm() {
     <main className="mx-auto grid min-h-dvh max-w-md content-center gap-8 px-5 py-10">
       <div className="flex items-center gap-3"><img src="/icon-192.png" alt="" width={48} height={48} className="rounded-xl" /><span className="text-2xl font-bold">AccelSMB</span></div>
       <form onSubmit={submit} className="panel grid gap-5 p-5 sm:p-7">
-        <h1 className="text-2xl font-bold">{t("signIn")}</h1>
+        <div><h1 className="text-2xl font-bold">{t("signIn")}</h1><p className="mt-1 text-muted">{t("signInBoth")}</p></div>
         {step === "phone"
           ? <Field label={t("phone")}>{(p) => <input {...p} type="tel" inputMode="tel" autoComplete="tel" autoFocus required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />}</Field>
           : <><p className="text-muted">{t("codeSent")}</p><Field label={t("code")}>{(p) => <input {...p} inputMode="numeric" autoComplete="one-time-code" autoFocus required pattern="\d{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />}</Field></>}

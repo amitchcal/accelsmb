@@ -1,16 +1,17 @@
 import {
-  VERTICAL_PRESETS, brandSchema, can, profileSchema, quota, TOGGLES,
-  type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type Toggles, type Vertical,
+  VERTICAL_PRESETS, brandSchema, can, canManageRole, detailsSchema, profileSchema, quota, TOGGLES,
+  type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type BriefData, type FeatureChanges, type Figures, type ModuleFlags, type ProspectAnswers, type Toggles, type Vertical,
   catalogItemSchema, createStaffSchema, createTenantSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema,
 } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
+import { saveSwitches, withSwitches } from "./switches";
 import { IN_STOCK } from "./usage";
 
 type In<S extends z.ZodType> = z.output<S>;
-const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use"];
+const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use", "corporate.use"];
 /** Start of a day or month on the Indian calendar, whatever the server's own time zone. */
 const ist = (unit: "day" | "month") => `(date_trunc('${unit}', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 const SUMMARY = `t.id, t.slug, t.name, t.vertical, t.status, t.custom_domain as "customDomain"`;
@@ -26,8 +27,8 @@ function setters(columns: Record<string, unknown>, from: number) {
 }
 
 export async function me(who: Principal): Promise<Me> {
-  const t = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; vertical: Vertical; modules: Me["modules"]; outlet: string | null }>("select name, vertical, modules, (select name from nodes where id = app_node()) as outlet from tenants where id = $1", [who.tenantId])))[0] : undefined;
-  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, features: t ? VERTICAL_PRESETS[t.vertical].features : [], locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)), outletId: who.nodeId, outletName: t?.outlet ?? null };
+  const row = who.tenantId ? (await as(who, (tx) => tx.query<{ name: string; vertical: Vertical; modules: ModuleFlags; changes: FeatureChanges; outlet: string | null }>("select name, vertical, modules, features as changes, (select name from nodes where id = app_node()) as outlet from tenants where id = $1", [who.tenantId])))[0] : undefined, t = row && withSwitches(row);
+  return { userId: who.userId, name: who.name, phone: who.phone, role: who.role, tenantId: who.tenantId, tenantName: t?.name ?? null, modules: t?.modules ?? null, features: t?.features ?? [], locale: who.locale as Me["locale"], capabilities: CAPS.filter((c) => can(who, c)), outletId: who.nodeId, outletName: t?.outlet ?? null };
 }
 
 export const setLocale = async (who: Principal, locale: string) => {
@@ -35,9 +36,11 @@ export const setLocale = async (who: Principal, locale: string) => {
   await (await getDb()).system((tx) => tx.query("update tenant_users set locale = $2 where id = $1", [who.userId, locale]));
 };
 
+type Shop = Omit<AppHome, "business">;
 export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => {
   if (!who.tenantId) throw forbidden();
-  const [r] = await tx.query<AppHome>(
+  const today = "(now() at time zone 'Asia/Kolkata')::date";
+  const [r] = await tx.query<Shop>(
     `select t.name as "tenantName",
       (select count(*)::int from leads_crm where tenant_id = t.id and created_at >= ${ist("day")}) as "leadsToday",
       (select count(*)::int from orders where tenant_id = t.id and status not in ('PLACED','DELIVERED','REJECTED','CANCELLED')) as "openOrders",
@@ -45,9 +48,21 @@ export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => 
       (select count(*)::int from catalog_items c where c.tenant_id = t.id and c.is_active and not ${IN_STOCK}) as "outOfStock",
       (select count(*)::int from conversations where tenant_id = t.id and needs_human) as waiting,
       (select count(*)::int from reviews where tenant_id = t.id and ticket = 'open') as tickets,
-      (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = t.id order by day desc limit 1) as brief
-     from tenants t where t.id = $1`, [who.tenantId]);
-  return r!;
+      (select count(*)::int from appointments where tenant_id = t.id and day = ${today} and status in ('booked','arrived','serving')) as "bookingsToday",
+      exists (select 1 from shifts where tenant_id = t.id and user_id = $2 and ended_at is null) as "onDuty"
+     from tenants t where t.id = $1`, [who.tenantId, who.userId]);
+  // Sales and results are read only for people who may see them, so they never reach a shop phone at all.
+  if (!can(who, "reports.view")) return { ...r!, business: null };
+  const { briefData } = await import("./jobs"), { figuresFor, monthsBack } = await import("./before-after");
+  const [m, last] = monthsBack(2), [b] = await tx.query<{ before: Figures | null; offers: number; due: number; bills: number; owed: string; work: number; brief: { day: string; data: BriefData } | null }>(
+    `select (select figures from baselines where tenant_id = $1) as before,
+      (select count(*)::int from campaigns where tenant_id = $1 and status = 'waiting') as offers,
+      (select count(*)::int from organisations where tenant_id = $1 and next_on <= ${today} and not do_not_contact and stage not in ('won','lost')) as due,
+      (select count(*)::int from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as bills,
+      (select coalesce(sum(total_paise), 0) from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as owed,
+      (select count(*)::int from shifts where tenant_id = $1 and ended_at is null) as work,
+      (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = $1 order by day desc limit 1) as brief`, [who.tenantId]);
+  return { ...r!, business: { today: await briefData(tx, who.tenantId), month: await figuresFor(tx, who.tenantId, m!.from, m!.to), lastMonth: await figuresFor(tx, who.tenantId, last!.from, last!.to), before: b!.before ?? {}, offersToApprove: b!.offers, followUpsDue: b!.due, unpaidBills: b!.bills, unpaidPaise: Number(b!.owed), atWork: b!.work, brief: b!.brief } };
 });
 
 export const health = (who: Principal): Promise<TenantHealth[]> => as(who, async (tx) => {
@@ -65,34 +80,49 @@ export const health = (who: Principal): Promise<TenantHealth[]> => as(who, async
   });
 });
 
+/** What the audit found before the client signed up becomes the "before" of the new client. */
+async function fromProspect(tx: Tx, id: string, prospectId: string) {
+  if (!(await tx.query("update prospects set stage = 'client', tenant_id = $2 where id = $1 and tenant_id is null returning id", [prospectId, id])).length) throw notFound();
+  const [a] = await tx.query<{ answers: ProspectAnswers }>("select answers from prospect_audits where prospect_id = $1 order by created_at desc limit 1", [prospectId]);
+  if (a) await tx.query("insert into baselines (tenant_id, figures, targets) values ($1,$2,$3)", [id, JSON.stringify(a.answers.figures), JSON.stringify(a.answers.targets)]);
+}
 export const createTenant = (who: Principal, v: In<typeof createTenantSchema>) => as(who, async (tx) => {
   const [t] = await tx.query<{ id: string }>(
     "insert into tenants (slug, name, vertical, modules, profile, monthly_budget_paise, retainer_paise) values ($1,$2,$3,$4,$5,$6,$7) returning id",
     [v.slug, v.name, v.vertical, JSON.stringify(VERTICAL_PRESETS[v.vertical].modules), JSON.stringify({ phone: v.ownerPhone, whatsapp: v.ownerPhone }), v.monthlyBudgetPaise, v.retainerPaise]);
   await tx.query("insert into nodes (tenant_id, code, name, is_hq) values ($1,'MAIN','Main outlet',true)", [t!.id]);
-  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [t!.id, v.ownerName, v.ownerPhone]);
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'owner',true)", [t!.id, v.ownerName, v.ownerPhone]);
+  if (v.prospectId) await fromProspect(tx, t!.id, v.prospectId);
   await audit(tx, who, t!.id, "tenant.created", { slug: v.slug });
   return { id: t!.id };
 });
 
 export const getTenant = (who: Principal, id: string): Promise<TenantDetail> => as(who, async (tx) => {
-  const [t] = await tx.query<Omit<TenantDetail, "monthlyBudgetPaise" | "retainerPaise"> & { b: string; r: string }>(
-    `select ${SUMMARY}, t.default_locale as "defaultLocale", t.modules, t.profile, t.brand, t.whatsapp_phone_number_id as "whatsappPhoneNumberId", t.voice_agent_id as "voiceAgentId", t.voice_number as "voiceNumber", t.monthly_budget_paise as b, t.retainer_paise as r from tenants t where t.id = $1`, [id]);
+  const [t] = await tx.query<Omit<TenantDetail, "monthlyBudgetPaise" | "retainerPaise" | "features"> & { b: string; r: string; changes: FeatureChanges }>(
+    `select ${SUMMARY}, t.default_locale as "defaultLocale", t.modules, t.features as changes, t.profile, t.brand, t.whatsapp_phone_number_id as "whatsappPhoneNumberId", t.voice_agent_id as "voiceAgentId", t.voice_number as "voiceNumber", t.monthly_budget_paise as b, t.retainer_paise as r from tenants t where t.id = $1`, [id]);
   if (!t) throw notFound();
-  const { b, r, ...rest } = t;
+  const { b, r, ...rest } = withSwitches(t);
   return { ...rest, profile: profileSchema.parse(t.profile), brand: brandSchema.parse(t.brand), monthlyBudgetPaise: Number(b), retainerPaise: Number(r) };
 });
 
 export const updateTenant = (who: Principal, id: string, v: In<typeof updateTenantSchema>) => as(who, async (tx) => {
-  const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, modules: v.modules && JSON.stringify(v.modules), monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise, whatsapp_phone_number_id: v.whatsappPhoneNumberId, voice_agent_id: v.voiceAgentId, voice_number: v.voiceNumber }, 2);
-  if (!s.sql) return;
-  if (!(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
-  await audit(tx, who, id, "tenant.updated", v);
+  const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise, whatsapp_phone_number_id: v.whatsappPhoneNumberId, voice_agent_id: v.voiceAgentId, voice_number: v.voiceNumber }, 2);
+  if (s.sql && !(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
+  if (s.sql) await audit(tx, who, id, "tenant.updated", { ...v, modules: undefined, features: undefined });
+  if (v.modules || v.features) await saveSwitches(tx, who, id, v);
 });
 
 export const saveProfile = (who: Principal, id: string, v: In<typeof profileSchema>) => as(who, async (tx) => {
   if (!(await tx.query("update tenants set profile = $2, updated_at = now() where id = $1 returning id", [id, JSON.stringify(v)])).length) throw notFound();
   await audit(tx, who, id, "tenant.profile_updated");
+});
+
+/** The owner corrects the everyday details. The database allows an owner this and nothing else in the row. */
+export const saveDetails = (who: Principal, id: string, v: In<typeof detailsSchema>) => as(who, async (tx) => {
+  const [t] = await tx.query<{ profile: unknown }>("select profile from tenants where id = $1", [id]);
+  if (!t) throw notFound();
+  await tx.query("select save_details($1, $2)", [id, JSON.stringify({ ...profileSchema.parse(t.profile), ...v })]);
+  await audit(tx, who, id, "tenant.details_updated");
 });
 
 export const listCatalog = (who: Principal, id: string): Promise<CatalogItem[]> => as(who, async (tx) =>
@@ -134,21 +164,23 @@ const outletOf = async (tx: Tx, id: string, outletId: string | null) => {
   return outletId;
 };
 export const createStaff = (who: Principal, id: string, v: In<typeof createStaffSchema>) => as(who, async (tx) => {
-  // Only the agency hands out manager powers; a manager with can_manage_staff may add plain staff.
-  if (who.role !== "agency_admin" && v.role !== "operator") throw forbidden();
+  if (!canManageRole(who.role, v.role)) throw forbidden();
   const [u] = await tx.query<{ id: string }>("insert into tenant_users (tenant_id, name, phone, role, toggles, node_id) values ($1,$2,$3,$4,$5,$6) returning id",
-    [id, v.name, v.phone, v.role, JSON.stringify(v.role === "delegated_manager" ? cleanToggles(v.toggles) : {}), await outletOf(tx, id, v.outletId)]);
+    [id, v.name, v.phone, v.role, JSON.stringify(v.role === "delegated_manager" ? cleanToggles(v.toggles) : {}), v.role === "owner" ? null : await outletOf(tx, id, v.outletId)]);
   await audit(tx, who, id, "staff.created", { userId: u!.id, role: v.role });
   return { id: u!.id };
 });
 
 export const updateStaff = (who: Principal, id: string, userId: string, v: In<typeof updateStaffSchema>) => as(who, async (tx) => {
-  const [u] = await tx.query<{ role: string }>("select role from tenant_users where tenant_id = $1 and id = $2 for update", [id, userId]);
+  const [u] = await tx.query<{ role: Principal["role"] }>("select role from tenant_users where tenant_id = $1 and id = $2 for update", [id, userId]);
   if (!u) throw notFound();
-  if (who.role !== "agency_admin" && (u.role !== "operator" || v.role !== undefined || v.toggles !== undefined || v.getsBrief !== undefined || v.outletId !== undefined)) throw forbidden();
+  if (!canManageRole(who.role, u.role) || (v.role && !canManageRole(who.role, v.role))) throw forbidden();
+  // A manager may only stop or allow a person; what the person may do is for the owner.
+  if (who.role === "delegated_manager" && (v.role !== undefined || v.toggles !== undefined || v.getsBrief !== undefined || v.outletId !== undefined)) throw forbidden();
   const role = v.role ?? u.role;
-  const toggles = role === "operator" ? {} : v.toggles && cleanToggles(v.toggles);
-  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive, gets_brief: v.getsBrief, node_id: v.outletId === undefined ? undefined : await outletOf(tx, id, v.outletId) }, 3);
+  if (u.role === "owner" && (role !== "owner" || v.isActive === false) && !(await tx.query("select 1 from tenant_users where tenant_id = $1 and role = 'owner' and is_active and id <> $2", [id, userId])).length) throw new HttpError(409, "last_owner", "A business needs at least one owner. Make someone else the owner first");
+  const toggles = role !== "delegated_manager" ? {} : v.toggles && cleanToggles(v.toggles);
+  const s = setters({ role: v.role, toggles: toggles && JSON.stringify(toggles), is_active: v.isActive, gets_brief: v.getsBrief, node_id: role === "owner" ? null : v.outletId === undefined ? undefined : await outletOf(tx, id, v.outletId) }, 3);
   if (s.sql) await tx.query(`update tenant_users set ${s.sql} where tenant_id = $1 and id = $2`, [id, userId, ...s.values]);
   await audit(tx, who, id, "staff.updated", { userId, ...v });
 });

@@ -4,12 +4,14 @@ import { VERIFY_SQL, migrate, openDb, seedSample, type Db } from "../src/index.t
 
 // Runs on PostgreSQL inside Node. Set TEST_DATABASE_URL (an EMPTY, throwaway database) to run the same tests on a server.
 let db: Db, a: string, b: string;
-const op = (tenantId: string) => ({ role: "operator" as const, tenantId });
+const op = (tenantId: string) => ({ role: "owner" as const, tenantId });
+const shop = (tenantId: string) => ({ role: "operator" as const, tenantId });
+const REACH = ["site_visits", "search_checks", "baselines", "organisations", "organisation_touches", "outreach_settings", "outreach_campaigns", "outreach_members", "outreach_mails"];
 const admin = { role: "agency_admin" as const, tenantId: null };
 const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders",
-  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes"];
+  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes", ...REACH];
 // These may be added to but not rewritten, so an update is refused outright.
-const FIXED = ["daily_briefs", "site_audits", "reward_ledger", "reports", "pos_sales", "cash_closes", "checkins", "progress_notes"];
+const FIXED = ["daily_briefs", "site_audits", "reward_ledger", "reports", "pos_sales", "cash_closes", "checkins", "progress_notes", "search_checks", "organisation_touches"];
 
 beforeAll(async () => {
   db = await openDb(process.env.TEST_DATABASE_URL ? { url: process.env.TEST_DATABASE_URL } : {});
@@ -21,7 +23,7 @@ beforeAll(async () => {
     for (const id of [a, b]) {
       const [n] = await tx.query<{ id: string }>("select id from nodes where tenant_id=$1", [id]);
       const [i] = await tx.query<{ id: string }>("select id from catalog_items where tenant_id=$1 limit 1", [id]);
-      const [u] = await tx.query<{ id: string }>("select id from tenant_users where tenant_id=$1 limit 1", [id]);
+      const [u] = await tx.query<{ id: string }>("select id from tenant_users where tenant_id=$1 order by role = 'owner' desc limit 1", [id]);
       await tx.query("insert into node_inventory (tenant_id,node_id,item_id) values ($1,$2,$3)", [id, n!.id, i!.id]);
       await tx.query("insert into knowledge_chunks (tenant_id,source,content,embedding) values ($1,'faq','x',array_fill(0.1, array[768])::vector)", [id]);
       const [o] = await tx.query<{ id: string }>("insert into orders (tenant_id,node_id,channel,payment_mode) values ($1,$2,'pwa','cod') returning id", [id, n!.id]);
@@ -68,6 +70,12 @@ beforeAll(async () => {
       await add("insert into call_requests (tenant_id,lead_id,purpose) values ($1,$2,'x')", [l!.id]);
       await add("insert into shifts (tenant_id,node_id,user_id) values ($1,$2,$3)", [n!.id, u!.id]);
       await add("insert into cash_closes (tenant_id,node_id,day,expected_paise,counted_paise) values ($1,$2,'2026-01-01',1,1)", [n!.id]);
+      await tx.query("insert into site_visits (tenant_id,day,medium) values ($1,'2026-01-01','maps')", [id]); await tx.query("insert into baselines (tenant_id) values ($1)", [id]); await tx.query("insert into outreach_settings (tenant_id) values ($1)", [id]);
+      await add("insert into search_checks (tenant_id,place,question,found,checked_on) values ($1,'google','x',true,'2026-01-01')");
+      const org = await add("insert into organisations (tenant_id,name) values ($1,'x')"), cold = await add("insert into outreach_campaigns (tenant_id,name,steps) values ($1,'x','[1]')");
+      await add("insert into organisation_touches (tenant_id,organisation_id,kind) values ($1,$2,'call')", [org]);
+      await add("insert into outreach_members (tenant_id,campaign_id,organisation_id) values ($1,$2,$3)", [cold, org]);
+      await add("insert into outreach_mails (tenant_id,campaign_id,organisation_id,step,to_address,subject,body,token,message_id) values ($1,$2,$3,0,'x','x','x',gen_random_uuid()::text,gen_random_uuid()::text)", [cold, org]);
     }
   });
 });
@@ -99,7 +107,16 @@ describe("each client's data is separate", () => {
   });
   it("the agency's own records are invisible to every client", async () => {
     await db.system(async (tx) => { await tx.query("insert into prospects (name, source) values ('x','manual')"); await tx.query("insert into agency_settings (data) values ('{}')"); await tx.query("insert into quota_alerts values ($1,'2026-01-01','soft')", [a]); });
-    for (const t of ["prospects", "agency_settings", "quota_alerts"]) { expect(await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`)), t).toHaveLength(0); expect((await db.as(admin, (tx) => tx.query(`select 1 from ${t}`))).length, t).toBeGreaterThan(0); }
+    await db.system((tx) => tx.query("insert into prospect_audits (prospect_id, token, answers) select id, 'x', '{}' from prospects limit 1"));
+    for (const t of ["prospects", "agency_settings", "quota_alerts", "prospect_audits"]) { expect(await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`)), t).toHaveLength(0); expect((await db.as(admin, (tx) => tx.query(`select 1 from ${t}`))).length, t).toBeGreaterThan(0); }
+  });
+  it.each([...REACH, "reports", "daily_briefs"])("%s: closed to the person in the shop, open to the owner (OWN-01)", async (t) => {
+    expect(await db.as(shop(a), (tx) => tx.query(`select 1 from ${t}`))).toHaveLength(0);
+    expect((await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`))).length).toBeGreaterThan(0);
+  });
+  it("letters to companies cannot start without a name against the approval, and never join another client's company (COR-04)", async () => {
+    await expect(db.as(admin, (tx) => tx.query("update outreach_campaigns set status = 'running' where tenant_id = $1", [a]))).rejects.toThrow(/check constraint/);
+    await expect(db.as(admin, (tx) => tx.query("insert into outreach_members (tenant_id,campaign_id,organisation_id) select $1, c.id, o.id from outreach_campaigns c, organisations o where c.tenant_id = $1 and o.tenant_id = $2", [a, b]))).rejects.toThrow(/foreign key/);
   });
   it("a campaign cannot be marked for sending unless someone approved it, even as the agency", async () => {
     await expect(db.as(admin, (tx) => tx.query("update campaigns set status = 'approved' where tenant_id = $1", [a]))).rejects.toThrow(/campaign_needs_approval/);
@@ -153,6 +170,18 @@ describe("each outlet's work is separate (FC-01)", () => {
 });
 
 describe("a client cannot raise its own powers", () => {
+  it("only the agency makes an owner, and shop staff add nobody (OWN-02)", async () => {
+    const add = (who: Parameters<Db["as"]>[0], role: string, phone: string) => db.as(who, (tx) => tx.query("insert into tenant_users (tenant_id,name,phone,role) values ($1,'x',$2,$3) returning 1", [a, phone, role]));
+    for (const role of ["owner", "delegated_manager", "operator"]) await expect(add(shop(a), role, "+916000000094"), role).rejects.toThrow(/row-level security/);
+    for (const role of ["owner", "delegated_manager"]) await expect(add({ role: "delegated_manager", tenantId: a }, role, "+916000000094"), role).rejects.toThrow(/row-level security/);
+    await expect(add(op(a), "owner", "+916000000094")).rejects.toThrow(/row-level security/);
+    expect(await add(op(a), "delegated_manager", "+916000000094")).toHaveLength(1); expect(await add({ role: "delegated_manager", tenantId: a }, "operator", "+916000000095")).toHaveLength(1);
+    expect(await db.as(shop(a), (tx) => tx.query("update tenant_users set role = 'owner' where phone = '+916000000094' returning 1"))).toHaveLength(0);
+  });
+  it("an owner corrects the business details of its own client only (GET-02)", async () => {
+    const save = (who: Parameters<Db["as"]>[0], id: string) => db.as(who, (tx) => tx.query("select save_details($1, '{}')", [id]));
+    await expect(save(shop(a), a)).rejects.toThrow(/only the owner/); await expect(save(op(a), b)).rejects.toThrow(/only the owner/); await save(op(b), b);
+  });
   it("cannot edit its own tenant record", async () => expect(await db.as(op(a), (tx) => tx.query("update tenants set status='active' where id=$1 returning 1", [a]))).toHaveLength(0));
   it("cannot create or become an agency admin", async () => {
     await expect(db.as(op(a), (tx) => tx.query("insert into tenant_users (name,phone,role) values ('x','+916000000099','agency_admin')"))).rejects.toThrow();

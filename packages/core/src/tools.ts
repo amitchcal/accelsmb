@@ -5,19 +5,23 @@ import type { MessageKey } from "./i18n.ts";
 interface Tool { id: string; label: MessageKey; cap: Capability; /** Shown when the business has any of these. */ features?: Feature[]; module?: keyof ModuleFlags }
 /** Every tool beyond orders, chats and stock, in the order they are listed. The website and the phone app both read this. */
 export const TOOLS = [
+  { id: "growth", label: "growthTitle", cap: "reports.view", module: "insights" },
+  { id: "discovery", label: "sw_discovery", cap: "reports.view", module: "discovery" },
+  { id: "corporate", label: "sw_corporate", cap: "corporate.use", module: "corporate" },
   { id: "bookings", label: "bookings", cap: "bookings.manage", features: ["bookings", "queue", "tables", "home_visits", "trials"] },
   { id: "members", label: "members", cap: "crm.use", features: ["memberships"] },
-  { id: "bills", label: "bills", cap: "bills.manage" },
-  { id: "files", label: "files", cap: "crm.use" },
+  { id: "bills", label: "bills", cap: "bills.manage", module: "bills" },
+  { id: "files", label: "files", cap: "crm.use", module: "files" },
   { id: "batches", label: "batches", cap: "stock.toggle", features: ["batches"] },
   { id: "campaigns", label: "campaigns", cap: "campaigns.approve", module: "campaigns" },
-  { id: "coupons", label: "coupons", cap: "campaigns.approve" },
-  { id: "sequences", label: "sequences", cap: "campaigns.approve" },
-  { id: "links", label: "links", cap: "campaigns.approve" },
-  { id: "google", label: "googleTitle", cap: "google.use" },
-  { id: "reports", label: "reports", cap: "reports.view" },
-  { id: "day", label: "staffDay", cap: "staffday.use" },
-  { id: "support", label: "support", cap: "support.use" },
+  { id: "coupons", label: "coupons", cap: "campaigns.approve", module: "coupons" },
+  { id: "sequences", label: "sequences", cap: "campaigns.approve", module: "sequences" },
+  { id: "links", label: "links", cap: "campaigns.approve", module: "links" },
+  { id: "google", label: "googleTitle", cap: "google.use", module: "google" },
+  { id: "reports", label: "reports", cap: "reports.view", module: "insights" },
+  { id: "day", label: "staffDay", cap: "staffday.use", module: "staffday" },
+  { id: "support", label: "support", cap: "support.use", module: "support" },
+  { id: "features", label: "featuresTitle", cap: "profile.edit" },
 ] as const satisfies readonly Tool[];
 export type ToolId = (typeof TOOLS)[number]["id"];
 export const toolsFor = (who: { capabilities: Capability[]; features: Feature[]; modules: ModuleFlags | null }) =>

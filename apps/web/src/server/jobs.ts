@@ -50,7 +50,7 @@ const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d
 /** Work that happens on time rather than on a click. Safe to run as often as you like, and from two places at once. */
 export async function runJobs(now = new Date()): Promise<Record<string, number>> {
   const db = await getDb();
-  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0, nudges: 0, planned: 0, campaigns: 0, steps: 0, emails: 0, calls: 0, reports: 0, quota: 0, google: 0, unpaid: 0, complaints: 0, stock: 0 };
+  const done = { replies: 0, sends: 0, followups: 0, reviews: 0, briefs: 0, news: 0, payments: 0, expired: 0, reminders: 0, refunds: 0, nudges: 0, planned: 0, campaigns: 0, steps: 0, emails: 0, calls: 0, reports: 0, quota: 0, google: 0, unpaid: 0, complaints: 0, stock: 0, letters: 0, answers: 0, followUps: 0 };
   const each = async <T extends { tenantId: string }>(rows: T[], count: keyof typeof done, work: (r: T) => Promise<unknown>) => {
     for (const r of rows) try { if ((await work(r)) !== false) done[count]++; } catch (e) { console.error(`Job ${count} failed`, e); }
   };
@@ -106,7 +106,7 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
     const b = await db.as(bot(tenantId), async (tx) => {
       const data = await briefData(tx, tenantId);
       if (!(await tx.query("insert into daily_briefs (tenant_id, day, data) values ($1,$2,$3) on conflict do nothing returning id", [tenantId, today, JSON.stringify(data)])).length) return null;
-      return { line: briefLine(data), to: await tx.query<{ phone: string; locale: Locale; name: string }>("select u.phone, u.locale, t.name from tenant_users u join tenants t on t.id = u.tenant_id where u.tenant_id = $1 and u.gets_brief and u.is_active", [tenantId]) };
+      return { line: briefLine(data), to: await tx.query<{ phone: string; locale: Locale; name: string }>("select u.phone, u.locale, t.name from tenant_users u join tenants t on t.id = u.tenant_id where u.tenant_id = $1 and u.gets_brief and u.is_active and u.role <> 'operator'", [tenantId]) };
     });
     if (!b) return false;
     await alertBusiness(tenantId, "dailyBrief", b.line, "/app");
@@ -121,12 +121,12 @@ export async function runJobs(now = new Date()): Promise<Record<string, number>>
   return done;
 }
 
-type Done = Record<"nudges" | "planned" | "campaigns" | "steps" | "emails" | "calls" | "reports" | "quota" | "google" | "unpaid" | "complaints" | "stock", number>;
+type Done = Record<"nudges" | "planned" | "campaigns" | "steps" | "emails" | "calls" | "reports" | "quota" | "google" | "unpaid" | "complaints" | "stock" | "letters" | "answers" | "followUps", number>;
 type Job = { id: string; tenantId: string };
 /** Reminders, campaigns, reports and the rest. Each part looks after itself, so one that fails never holds up the others. */
 async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Done, work: (r: Job) => Promise<unknown>) => Promise<void>, list: (sql: string, params?: unknown[]) => Promise<Job[]>, live: string) {
   const db = await getDb(), part = async (name: string, work: () => Promise<unknown>) => { try { await work(); } catch (e) { console.error(`Job ${name} failed`, e); } };
-  const hour = Number(istTime(now).slice(0, 2)), clients = () => list("select id, id as \"tenantId\" from tenants where status <> 'suspended' order by id");
+  const hour = Number(istTime(now).slice(0, 2)), clients = () => list("select id, id as \"tenantId\" from tenants where status <> 'suspended' order by id"), withReports = () => list("select id, id as \"tenantId\" from tenants where status <> 'suspended' and modules->>'insights' = 'true' order by id");
 
   // A time held for an advance is freed after 20 minutes. Payments were checked just before, so a paid one is never dropped.
   await part("unpaid", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from appointments x ${live} where x.status = 'awaiting_payment' and x.created_at < $1::timestamptz - interval '20 minutes' limit 200`, [now.toISOString()]), "unpaid", (r) => dropUnpaid(r.tenantId, r.id)));
@@ -138,10 +138,10 @@ async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Do
   if (hour >= 9) await part("planned", async () => { for (const c of await clients()) await part("planned", async () => { done.planned += await planNudges(c.tenantId, now); }); });
   await part("nudges", async () => each(await dueNudges(now), "nudges", (r) => sendNudge(r.tenantId, r.id, now)));
   await part("campaigns", async () => { done.campaigns += await sendCampaigns(now); });
-  await part("steps", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from sequence_enrolments x ${live} where x.status = 'active' and x.next_at <= $1 order by x.next_at limit 200`, [now.toISOString()]), "steps", (r) => runStep(r.tenantId, r.id, now)));
+  await part("steps", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from sequence_enrolments x ${live} where x.status = 'active' and x.next_at <= $1 and t.modules->>'sequences' = 'true' and t.modules->>'crm' = 'true' order by x.next_at limit 200`, [now.toISOString()]), "steps", (r) => runStep(r.tenantId, r.id, now)));
   await part("emails", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from emails x ${live} where x.status = 'queued' order by x.created_at limit 100`), "emails", (r) => sendEmail(r.tenantId, r.id)));
   await part("calls", async () => each(await dueCalls(now), "calls", (r) => makeCall(r.tenantId, r.id, now)));
-  if (hour >= 9) await part("reports", async () => { for (const c of await clients()) await part("reports", async () => { done.reports += await writeReports(c.tenantId, now); }); });
+  if (hour >= 9) await part("reports", async () => { for (const c of await withReports()) await part("reports", async () => { done.reports += await writeReports(c.tenantId, now); }); });
   await part("quota", async () => { for (const q of await quotaAlerts()) { done.quota++; await alertAgency(q.level === "hard" ? `${q.name}: monthly budget is used up` : `${q.name}: 80% of the monthly budget is used`, "", `/admin/tenants/${q.tenantId}`); } });
   // A complaint nobody closed in four hours goes to head office once more, and to the agency (FC-10).
   await part("complaints", async () => {
@@ -150,5 +150,10 @@ async function growth(now: Date, done: Done, each: (rows: Job[], count: keyof Do
       done.complaints++; await alertBusiness(r.tenantId, "alertTicketLate", r.comment, "/app/feedback"); await alertAgency(`${r.name}: a complaint is still open`, r.comment.slice(0, 160), "/admin");
     }
   });
-  await part("google", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from connections x ${live} where x.provider = 'google' and x.external_id is not null and (x.last_sync_at is null or x.last_sync_at < $1::timestamptz - interval '6 hours') limit 50`, [now.toISOString()]), "google", (r) => syncGoogle(r.tenantId)));
+  // Letters to companies: answers are read first, so nobody who has just replied gets another one.
+  await part("letters", async () => {
+    const { readAnswers, sendOutreach } = await import("./outreach"), { remindOrganisations } = await import("./organisations");
+    for (const c of await list("select id, id as \"tenantId\" from tenants where status <> 'suspended' and modules->>'corporate' = 'true' order by id")) await part("letters", async () => { done.answers += await readAnswers(c.tenantId, now); done.letters += await sendOutreach(c.tenantId, now); if (hour >= 9) done.followUps += await remindOrganisations(c.tenantId, now); });
+  });
+  await part("google", async () => each(await list(`select x.id, x.tenant_id as "tenantId" from connections x ${live} where x.provider = 'google' and t.modules->>'google' = 'true' and x.external_id is not null and (x.last_sync_at is null or x.last_sync_at < $1::timestamptz - interval '6 hours') limit 50`, [now.toISOString()]), "google", (r) => syncGoogle(r.tenantId)));
 }

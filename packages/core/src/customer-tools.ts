@@ -65,6 +65,7 @@ export const CUSTOMER_TOOL_TEXTS = {
   eq_bridal: ["Bridal package", "ब्राइडल पैकेज", "ব্রাইডাল প্যাকেজ", "Bridal package"],
   eq_tests: ["Tests I need", "मुझे ये जाँच चाहिए", "আমার যে পরীক্ষা দরকার", "Mujhe yeh tests chahiye"],
   eventDay: ["Day of the event", "कार्यक्रम का दिन", "অনুষ্ঠানের দিন", "Event ka din"],
+  organisation: ["Company or organisation, if any", "कंपनी या संस्था, अगर हो", "কোম্পানি বা সংস্থা, থাকলে", "Company ya sanstha, agar ho"],
   eventPlace: ["Place", "जगह", "জায়গা", "Jagah"],
   chooseItems: ["Choose what you need", "जो चाहिए वह चुनें", "যা দরকার বেছে নিন", "Jo chahiye woh chunein"],
   tellMore: ["Tell us more (optional)", "और बताएँ (ज़रूरी नहीं)", "আরও বলুন (ঐচ্ছিক)", "Aur batayein (zaroori nahi)"],

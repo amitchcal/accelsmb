@@ -78,7 +78,7 @@ describe("price and outlet (FC-02, FC-03)", () => {
     await refused(call("POST", `/site/${site}/orders`, { body: { ...(await body()), expectedTotalPaise: 100 } }), 409, "price_changed");
   });
   it("another client's item cannot be ordered", async () => expect((await quote({ items: [{ id: item["Haircut"], qty: 1 }] })).unavailable).toEqual([item["Haircut"]]));
-  it("a client without ordering has no order page", async () => refused(call("POST", `/site/${salon}/quote`, { body: basket() }), 404));
+  it("a client without ordering has no order page", async () => refused(call("POST", `/site/${salon}/quote`, { body: basket() }), 409, "switched_off"));
 });
 
 describe("stock at each outlet (FC-04)", () => {

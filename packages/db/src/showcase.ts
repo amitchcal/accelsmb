@@ -45,6 +45,8 @@ export const seedShowcase = (db: Db): Promise<number> => db.system(async (tx) =>
   if (added) await tx.query(`update tenants set modules = modules || '{"campaigns":true,"payments":true}' where slug in ('demo-biryani','demo-salon','demo-lab','demo-gym','demo-clinic')`);
   for (const [slug, g] of Object.entries(GROWTH)) await tx.query("update tenants set growth = $2 where slug = $1 and growth = '{}'", [slug, JSON.stringify(g)]);
   for (const t of await tx.query<{ id: string; slug: string }>("select id, slug from tenants where slug like 'demo-%' and not exists (select 1 from source_links where tenant_id = tenants.id) order by slug")) await content(tx, t.id, t.slug);
+  for (const t of await tx.query<{ id: string; slug: string; phone: string }>(`select t.id, t.slug, u.phone from tenants t join lateral (select phone from tenant_users where tenant_id = t.id and role = 'owner' order by created_at limit 1) u on true where t.slug like 'demo-%' and not exists (select 1 from baselines where tenant_id = t.id) order by t.slug`)) await reach(tx, t);
+  await audited(tx);
   return added;
 });
 
@@ -54,7 +56,7 @@ async function client(tx: Tx, s: Extra) {
     [s.slug, s.name, s.vertical, JSON.stringify(VERTICAL_PRESETS[s.vertical].modules), JSON.stringify({ about: s.about, phone: s.owner[1], whatsapp: s.owner[1], address: "3 Sample Road", city: "Kolkata", hours }), JSON.stringify({ color: s.color, tagline: s.tagline })]);
   const id = t!.id;
   await tx.query("insert into nodes (tenant_id, code, name, is_hq, address, phone, lat, lng, delivery_radius_km, base_delivery_fee_paise, per_km_fee_paise) values ($1,'MAIN','Main outlet',true,'3 Sample Road, Kolkata',$2,22.5535,88.3525,5,2000,500)", [id, s.owner[1]]);
-  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [id, ...s.owner]);
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'owner',true)", [id, ...s.owner]);
   for (const [i, [q, a]] of s.faqs.entries()) await tx.query("insert into faqs (tenant_id, question, answer, position) values ($1,$2,$3,$4)", [id, q, a, i]);
   for (const [name, category, price, attributes] of s.items) await tx.query("insert into catalog_items (tenant_id, name, category, price_paise, attributes) values ($1,$2,$3,$4,$5)", [id, name, category, price, JSON.stringify(attributes ?? {})]);
 }
@@ -77,4 +79,24 @@ async function content(tx: Tx, id: string, slug: string) {
     await tx.query("insert into stock_batches (tenant_id, node_id, item_id, batch, expires_on, quantity) values ($1,$2,$3,$4,$5,$6)", [id, hq!.id, item.id, `B${i + 1}A`, addDays(today, i === 0 ? 20 : 200), i === 0 ? 4 : 40]);
     await tx.query("insert into node_inventory (tenant_id, node_id, item_id, in_stock, quantity) values ($1,$2,$3,true,$4)", [id, hq!.id, item.id, i === 0 ? 4 : 40]);
   }
+}
+
+/** The person in the shop, the months before starting, and companies to write to. The addresses end in .example, which no mail can reach. */
+const OFFICES: [string, string, number, number, string][] = [["Sample Software Park", "office", 1.2, 240, "new"], ["Example Design Studio", "office", 2.4, 45, "contacted"], ["Practice Public School", "school", 1.8, 90, "new"], ["Demo City Hospital", "hospital", 3.5, 400, "quoted"], ["Sample Housing Society", "housing", 0.9, 300, "new"], ["Example Events Company", "events", 4.1, 20, "new"]];
+async function reach(tx: Tx, { id, slug, phone }: { id: string; slug: string; phone: string }) {
+  const today = istDay();
+  await tx.query("insert into tenant_users (tenant_id, name, phone, role) values ($1,'Sample Shop Staff',$2,'operator') on conflict (phone) do nothing", [id, phone.replace(/1$/, "5")]);
+  await tx.query("insert into baselines (tenant_id, figures, targets) values ($1,$2,$3)", [id, JSON.stringify({ enquiries: 20, orders: 60, salesPaise: 1500000, missedCalls: 45, ratings: 2 }), JSON.stringify({ enquiries: 45, orders: 90, salesPaise: 2400000, missedCalls: 10, ratings: 12 })]);
+  for (const [medium, before, now] of [["maps", 6, 14], ["search", 4, 11], ["ai", 0, 3], ["qr", 2, 8], ["social", 5, 6]] as const) for (const [ago, n] of [[40, before], [5, now]] as const) if (n) await tx.query("insert into site_visits (tenant_id, day, medium, visits) values ($1,$2,$3,$4) on conflict do nothing", [id, addDays(today, -ago), medium, n]);
+  if (slug !== "demo-biryani" && slug !== "demo-sweets") return;
+  await tx.query("insert into search_checks (tenant_id, place, question, found, position, checked_on) values ($1,'google','biryani near me',false,null,$2), ($1,'google','biryani near me',true,6,$3)", [id, addDays(today, -45), addDays(today, -3)]);
+  for (const [i, [name, kind, km, people, stage]] of OFFICES.entries()) await tx.query("insert into organisations (tenant_id, name, kind, email, area, headcount, distance_km, stage, next_on, source, email_from) values ($1,$2,$3,$4,'Sector V',$5,$6,$7,$8,'manual','Made up for practice')", [id, name, kind, i === 4 ? null : `info@${name.toLowerCase().replace(/[^a-z]+/g, "-")}.example`, people, km, stage, i === 1 ? today : null]);
+  // A mailbox that has finished its warm-up, so the letters can be tried. It has no password and connects to nothing.
+  if (slug === "demo-biryani") await tx.query("insert into outreach_settings (tenant_id, from_name, from_email, smtp_host, imap_host, username, warm_from, warm_done_at) values ($1,'Demo Biryani House','orders@demo-biryani-parties.example','smtp.demo-biryani-parties.example','imap.demo-biryani-parties.example','orders@demo-biryani-parties.example',$2,now() - interval '1 day')", [id, addDays(today, -20)]);
+}
+async function audited(tx: Tx) {
+  if ((await tx.query("select 1 from prospects where name = 'Sample Corner Bakery'")).length) return;
+  const [p] = await tx.query<{ id: string }>("insert into prospects (name, phone, city, category, notes, source) values ('Sample Corner Bakery','+917000000009','Kolkata','Bakery','A made-up business for trying the audit.','manual') returning id");
+  const answers = { website: "", answers: { mapsListed: true, hoursRight: false, foundSearch: false, foundAi: false, repliesFast: false, ordersOnline: false, asksRatings: false, customerList: false, comesBack: null, knowsSource: false }, googleRating: 4.1, googleReviews: 23, figures: { enquiries: 40, orders: 110, salesPaise: 6000000, missedCalls: 60, ratings: 2 }, averageOrderPaise: 45000, targets: { enquiries: 70, orders: 150, salesPaise: 8000000, missedCalls: 15, ratings: 15 }, note: "" };
+  await tx.query("insert into prospect_audits (prospect_id, token, answers) values ($1, left(replace(gen_random_uuid()::text, '-', ''), 24), $2)", [p!.id, JSON.stringify(answers)]);
 }

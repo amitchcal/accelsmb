@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { migrate, openDb, seedSample, type Db } from "@accelsmb/db";
 import { ROUTES, handle } from "@/server/api";
 
-const ADMIN = "+916000000001", OWNER = "+916000000011", MANAGER = "+916000000012", OWNER2 = "+916000000021";
+const ADMIN = "+916000000001", OWNER = "+916000000011", MANAGER = "+916000000012", SHOP = "+916000000013", OWNER2 = "+916000000021";
 const codes = new Map<string, string>();
 let db: Db;
 const ids: Record<string, string> = {};
@@ -27,7 +27,7 @@ beforeAll(async () => {
   await seedSample(db);
   (globalThis as unknown as { __accelsmbDb: Promise<Db> }).__accelsmbDb = Promise.resolve(db);
   for (const t of await db.system((tx) => tx.query<{ id: string; slug: string }>("select id, slug from tenants"))) ids[t.slug] = t.id;
-  for (const p of [ADMIN, OWNER, MANAGER, OWNER2]) tokens[p] = ((await (await signIn(p)).json()) as { token: string }).token;
+  for (const p of [ADMIN, OWNER, MANAGER, SHOP, OWNER2]) tokens[p] = ((await (await signIn(p)).json()) as { token: string }).token;
 });
 afterAll(() => db.close());
 
@@ -72,15 +72,16 @@ describe("who may do what", () => {
       expect([403, 404], `${r.method} ${path}`).toContain((await call(r.method, path, { as })).status);
     }
   });
-  it("lets an owner change stock but not prices, clients or staff", async () => {
+  it("lets shop staff change stock but not prices, clients or staff (OWN-01)", async () => {
     const t = `/tenants/${ids["demo-biryani"]}`;
     const [item] = (await (await call("GET", `${t}/catalog`, { as: OWNER })).json()) as { id: string }[];
     expect((await call("PUT", `${t}/catalog/${item!.id}/stock`, { as: OWNER, body: { inStock: false } })).status).toBe(200);
     expect(((await (await call("GET", "/home", { as: OWNER })).json()) as { outOfStock: number }).outOfStock).toBe(1);
-    expect((await call("PATCH", `${t}/catalog/${item!.id}`, { as: OWNER, body: { pricePaise: 1 } })).status).toBe(403);
-    expect((await call("GET", "/health/tenants", { as: OWNER })).status).toBe(403);
-    expect((await call("PATCH", t, { as: OWNER, body: { status: "active" } })).status).toBe(403);
-    expect((await call("GET", `${t}/staff`, { as: OWNER })).status).toBe(403);
+    expect((await call("PATCH", `${t}/catalog/${item!.id}`, { as: SHOP, body: { pricePaise: 1 } })).status).toBe(403);
+    expect((await call("GET", `${t}/staff`, { as: SHOP })).status).toBe(403);
+    // The owner runs the whole business, but not the agency, nor what is switched on.
+    expect((await call("GET", `${t}/staff`, { as: OWNER })).status).toBe(200);
+    for (const as of [OWNER, SHOP]) { expect((await call("GET", "/health/tenants", { as })).status).toBe(403); expect((await call("PATCH", t, { as, body: { status: "active", modules: { voice: false } } })).status).toBe(403); }
     expect((await call("PATCH", `${t}/catalog/${item!.id}`, { as: MANAGER, body: { pricePaise: 29900 } })).status).toBe(200);
   });
   it("stops a staff-managing manager from handing out powers", async () => {
@@ -88,7 +89,7 @@ describe("who may do what", () => {
     const staff = (await (await call("GET", `${t}/staff`, { as: ADMIN })).json()) as { id: string; role: string }[];
     const mgr = staff.find((s) => s.role === "delegated_manager")!.id;
     expect((await call("PATCH", `${t}/staff/${mgr}`, { as: ADMIN, body: { toggles: { can_edit_catalog: true, can_manage_staff: true } } })).status).toBe(200);
-    expect((await call("PATCH", `${t}/staff/${mgr}`, { as: MANAGER, body: { toggles: { can_send_broadcast: true } } })).status).toBe(403);
+    expect((await call("PATCH", `${t}/staff/${mgr}`, { as: MANAGER, body: { toggles: { can_send_broadcast: true } } })).status).toBe(404); // a manager is not shown to another manager for changing
     expect((await call("POST", `${t}/staff`, { as: MANAGER, body: { name: "New Manager", phone: "+916000000041", role: "delegated_manager" } })).status).toBe(403);
     expect((await call("POST", `${t}/staff`, { as: MANAGER, body: { name: "New Staff", phone: "+916000000042", role: "operator" } })).status).toBe(200);
   });

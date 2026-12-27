@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { brandSchema, profileSchema, type Brand, type BusinessProfile, type ChatMessage, type Faq, type ItemAttributes, type Locale, type MediaItem, type ModuleFlags, type Vertical, type VisitorChat, type faqsSchema, type mediaSchema, type rateSchema, type chatContactSchema } from "@accelsmb/core";
+import { brandSchema, profileSchema, type Brand, type BusinessProfile, type ChatMessage, type Faq, type Feature, type FeatureChanges, type ItemAttributes, type Locale, type MediaItem, type ModuleFlags, type Vertical, type VisitorChat, type faqsSchema, type mediaSchema, type rateSchema, type chatContactSchema } from "@accelsmb/core";
 import type { Principal } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
@@ -8,10 +8,11 @@ import { inBackground, planFollowups, receive, saveLead } from "./chat";
 import { getDb } from "./db";
 import { HttpError, notFound } from "./errors";
 import { businessFacts } from "./knowledge";
+import { withSwitches } from "./switches";
 import { IN_STOCK, bot } from "./usage";
 
 export interface SiteItem { id: string; name: string; category: string; description: string; pricePaise: number; inStock: boolean; attributes: ItemAttributes }
-export interface Site { id: string; slug: string; name: string; domain: string | null; vertical: Vertical; locale: Locale; modules: ModuleFlags; profile: BusinessProfile; brand: Brand; items: SiteItem[]; faqs: Faq[]; media: MediaItem[]; updatedAt: string }
+export interface Site { id: string; slug: string; name: string; domain: string | null; vertical: Vertical; locale: Locale; modules: ModuleFlags; features: Feature[]; profile: BusinessProfile; brand: Brand; items: SiteItem[]; faqs: Faq[]; media: MediaItem[]; updatedAt: string }
 
 /** The proxy turns a visit to a client's own domain into "d~that.domain"; otherwise the key is the client's short name. */
 export async function getSite(key: string): Promise<Site | null> {
@@ -21,10 +22,10 @@ export async function getSite(key: string): Promise<Site | null> {
   const [t] = await db.system((tx) => tx.query<{ id: string }>(`select id from tenants where ${domain ? "custom_domain" : "slug"} = $1 and status <> 'suspended' and modules->>'website' = 'true'`, [domain ?? key]));
   if (!t) return null;
   return db.as(bot(t.id), async (tx) => {
-    const [s] = await tx.query<Omit<Site, "items" | "faqs" | "media" | "updatedAt"> & { updated: Date }>(
-      `select id, slug, name, custom_domain as domain, vertical, default_locale as locale, modules, profile, brand,
+    const [s] = await tx.query<Omit<Site, "items" | "faqs" | "media" | "updatedAt" | "features"> & { updated: Date; changes: FeatureChanges }>(
+      `select id, slug, name, custom_domain as domain, vertical, default_locale as locale, modules, features as changes, profile, brand,
          greatest(updated_at, (select max(updated_at) from catalog_items where tenant_id = $1), (select max(created_at) from faqs where tenant_id = $1)) as updated from tenants where id = $1`, [t.id]);
-    const { updated, ...rest } = s!;
+    const { updated, ...rest } = withSwitches(s!);
     return {
       ...rest, profile: profileSchema.parse(s!.profile), brand: brandSchema.parse(s!.brand), updatedAt: new Date(updated).toISOString(),
       items: (await tx.query<Omit<SiteItem, "pricePaise"> & { price: string }>(

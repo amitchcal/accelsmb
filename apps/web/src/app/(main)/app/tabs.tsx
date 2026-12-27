@@ -1,8 +1,8 @@
 "use client";
-import { BadgePercent, CalendarDays, ChartColumn, Clock, Contact, House, IdCard, Image, Layers, LifeBuoy, ListOrdered, Megaphone, MessagesSquare, Package, QrCode, ReceiptText, Settings, ShoppingBag, Star, Store, Users } from "lucide-react";
+import { BadgePercent, Building2, CalendarDays, ChartColumn, Clock, Contact, House, IdCard, Image, Layers, LifeBuoy, ListOrdered, Megaphone, MessagesSquare, Package, QrCode, ReceiptText, Settings, ShoppingBag, Search, SlidersHorizontal, Star, Store, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings, bookings: CalendarDays, members: IdCard, bills: ReceiptText, files: Image, batches: Layers, campaigns: Megaphone, coupons: BadgePercent, sequences: ListOrdered, links: QrCode, google: Store, reports: ChartColumn, day: Clock, support: LifeBuoy };
+const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings, bookings: CalendarDays, members: IdCard, bills: ReceiptText, files: Image, batches: Layers, campaigns: Megaphone, coupons: BadgePercent, sequences: ListOrdered, links: QrCode, google: Store, reports: ChartColumn, day: Clock, support: LifeBuoy, growth: TrendingUp, discovery: Search, corporate: Building2, features: SlidersHorizontal };
 export interface TabItem { href: string; icon: keyof typeof ICONS; label: string; wide?: boolean }
 export function Tabs({ tabs }: { tabs: TabItem[] }) {
   const path = usePathname();

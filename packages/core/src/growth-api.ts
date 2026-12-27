@@ -51,7 +51,7 @@ export interface OutletBoard { outlets: OutletRow[]; commissionPercent: number }
 export interface DayClose { id: string; day: string; expectedPaise: number; countedPaise: number; note: string; by: string | null }
 export interface StaffDay { outletId: string; onDuty: boolean; expectedPaise: number; shifts: { id: string; name: string; startedAt: string; endedAt: string | null }[]; closes: DayClose[] }
 export interface CallRequest { id: string; purpose: string; dueAt: string; status: "scheduled" | "calling" | "done" | "blocked" | "failed" | "test"; reason: string | null; leadId: string; name: string; phone: string | null }
-export interface Prospect { id: string; name: string; phone: string | null; email: string | null; city: string; category: string; stage: "new" | "contacted" | "interested" | "client" | "lost"; notes: string; source: string; createdAt: string }
+export interface Prospect { id: string; name: string; phone: string | null; email: string | null; website: string | null; /** Set once it is a client. */ tenantId: string | null; /** The latest audit, 0 to 100. */ score: number | null; city: string; category: string; stage: "new" | "contacted" | "interested" | "client" | "lost"; notes: string; source: string; createdAt: string }
 export interface FoundPlace { id: string; name: string; address: string; phone: string; website: string; mapsUrl: string }
 
 type Call = <T>(method: string, path: string, body?: unknown) => Promise<T>;

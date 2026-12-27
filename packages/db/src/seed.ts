@@ -32,7 +32,7 @@ export async function seedSample(db: Db, adminPhone = "+916000000001"): Promise<
         await tx.query("insert into tenant_users (tenant_id, node_id, name, phone, role) values ($1,$2,$3,$4,'operator')", [id, b!.id, ...s.branch.staff]);
         await tx.query("insert into riders (tenant_id, name, phone) values ($1,$2,$3)", [id, ...s.branch.rider]);
       }
-      await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [id, ...s.owner]);
+      await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'owner',true)", [id, ...s.owner]);
       if (s.manager) await tx.query("insert into tenant_users (tenant_id, name, phone, role, toggles) values ($1,$2,$3,'delegated_manager','{\"can_edit_catalog\":true}')", [id, ...s.manager]);
       for (const [i, [q, a]] of s.faqs.entries()) await tx.query("insert into faqs (tenant_id, question, answer, position) values ($1,$2,$3,$4)", [id, q, a, i]);
       for (const [name, category, price] of s.items) await tx.query("insert into catalog_items (tenant_id, name, category, price_paise) values ($1,$2,$3,$4)", [id, name, category, price]);

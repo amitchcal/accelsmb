@@ -4,18 +4,24 @@ import type { Capability, Toggles } from "./rbac.ts";
 import type { Zone } from "./geofence.ts";
 import type { Fulfilment, OrderStatus } from "./order-machine.ts";
 import { growthCalls } from "./growth-api.ts";
+import { reachCalls } from "./reach-api.ts";
+import type { Figures } from "./reach.ts";
 import type { Brand, BusinessProfile, ItemAttributes, OrderingSettings } from "./schemas.ts";
 
 export interface Me { userId: string; name: string; phone: string; role: Role; tenantId: string | null; tenantName: string | null; modules: ModuleFlags | null; features: Feature[]; locale: Locale; capabilities: Capability[]; outletId: string | null; outletName: string | null }
 export interface TenantSummary { id: string; slug: string; name: string; vertical: Vertical; status: TenantStatus; customDomain: string | null }
-export interface TenantDetail extends TenantSummary { defaultLocale: Locale; modules: ModuleFlags; profile: BusinessProfile; monthlyBudgetPaise: number; retainerPaise: number; brand: Brand; whatsappPhoneNumberId: string | null; voiceAgentId: string | null; voiceNumber: string | null }
+export interface TenantDetail extends TenantSummary { defaultLocale: Locale; /** What works now; what is set is in `switches`. */ modules: ModuleFlags; features: Feature[]; profile: BusinessProfile; monthlyBudgetPaise: number; retainerPaise: number; brand: Brand; whatsappPhoneNumberId: string | null; voiceAgentId: string | null; voiceNumber: string | null }
 export interface TenantHealth extends TenantSummary {
   whatsapp: "connected" | "not_connected" | "error"; lastWebhookAt: string | null; failedWebhooks24h: number;
   leadsToday: number; leads7d: number; spentPaise: number; budgetPaise: number; quotaPercent: number; quotaLevel: QuotaLevel;
 }
 export interface CatalogItem { id: string; name: string; category: string; description: string; pricePaise: number; isActive: boolean; inStock: boolean; attributes: ItemAttributes }
 export interface StaffMember { id: string; name: string; phone: string; role: Role; toggles: Toggles; isActive: boolean; getsBrief: boolean; outletId: string | null }
-export interface AppHome { tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; brief: { day: string; data: BriefData } | null }
+/** `business` is there only for people who may see how the business is doing. */
+export interface AppHome {
+  tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; bookingsToday: number; onDuty: boolean | null;
+  business: { today: BriefData; month: Required<Figures>; lastMonth: Required<Figures>; before: Figures; offersToApprove: number; followUpsDue: number; unpaidBills: number; unpaidPaise: number; atWork: number; brief: { day: string; data: BriefData } | null } | null;
+}
 
 export type MessageStatus = "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "test";
 export interface ChatSummary { id: string; channel: "whatsapp" | "web" | "instagram"; name: string; phone: string | null; leadId: string | null; mode: "ai" | "human"; needsHuman: boolean; summary: string; unread: number; lastMessageAt: string; preview: string }
@@ -153,6 +159,7 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     riderDeliver: (input: { token: string; code?: string; photo?: string }) => call<RiderJob>("POST", "/rider/deliver", input),
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
     ...growthCalls(call),
+    ...reachCalls(call),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),
   };
 }

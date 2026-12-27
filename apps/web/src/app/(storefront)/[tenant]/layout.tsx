@@ -4,6 +4,7 @@ import { htmlLang, textOn } from "@accelsmb/core";
 import { findSite } from "@/server/storefront";
 import { siteFontClass } from "../../fonts";
 import "../../globals.css";
+import { Visit } from "./visit";
 
 export const dynamic = "force-dynamic"; // prices, stock and "open now" are always current
 type Props = { params: Promise<{ tenant: string }> };
@@ -14,7 +15,7 @@ export default async function SiteLayout({ children, params }: Props & { childre
   const found = await findSite(params), color = found?.site.brand.color ?? "#0a5c50";
   return (
     <html lang={htmlLang(found?.site.locale ?? "en")} className={siteFontClass} style={{ "--shop": color, "--on-shop": textOn(color) } as CSSProperties}>
-      <body className="bg-white">{children}</body>
+      <body className="bg-white">{children}{found && <Visit siteId={found.site.id} />}</body>
     </html>
   );
 }
