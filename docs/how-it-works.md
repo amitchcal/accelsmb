@@ -30,7 +30,7 @@
 
 **Reviews.** Two hours after a sale is marked done, the customer is asked for a rating. One to three stars opens a private complaint and alerts the team. The Google link is shown to everyone, because Google forbids asking only happy customers. This differs from the blueprint on purpose.
 
-**9 PM summary.** The day's figures are saved, shown on the Home screen, and sent by phone alert and WhatsApp.
+**9 PM summary.** The day's figures are saved, shown on the Home screen, and sent by phone alert and WhatsApp. Sales mean the same everywhere, today, in the month and in reports: orders handed over plus invoices paid. Orders still in progress are counted as open orders, not as sales.
 
 **Ordering.** A customer chooses items, places a pin on the map, and the system finds the nearest outlet that is open, delivers there and has the items. The price, fee and total are always worked out again by the server, so a changed page cannot change a price. Orders from WhatsApp and phone calls join the same board.
 

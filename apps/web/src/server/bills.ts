@@ -23,9 +23,11 @@ export async function makeBill(tx: Tx, tenantId: string, b: NewBill): Promise<{ 
     [tenantId, b.kind, b.purpose, b.leadId, b.title, JSON.stringify(b.lines), b.discountPaise ?? 0, totalPaise, b.note ?? "", b.dueOn ?? null, b.validUntil ?? null, JSON.stringify(b.details ?? {}), b.appointmentId ?? null, b.membershipId ?? null, b.estimateId ?? null, token]);
   return { id: r!.id, token, number: Number(r!.number), totalPaise };
 }
+/** Someone who wrote on Instagram or by email may have no phone number. Their bill is made all the same, and staff pass on its link. */
+const hasPhone = async (tx: Tx, tenantId: string, leadId: string) => (await tx.query("select 1 from leads_crm where tenant_id = $1 and id = $2 and phone is not null", [tenantId, leadId])).length > 0;
 async function announce(tx: Tx, tenantId: string, billId: string): Promise<string | null> {
   const t = await tenantOf(tx, tenantId), [b] = await tx.query<{ kind: string; number: string; total: string; token: string; leadId: string | null }>(`select kind, bill_number as number, total_paise as total, token, lead_id as "leadId" from bills where tenant_id = $1 and id = $2`, [tenantId, billId]);
-  return b?.leadId ? addTemplate(tx, tenantId, b.leadId, b.kind === "estimate" ? "accelsmb_estimate" : "accelsmb_invoice", [t.name, b.number, formatPaise(Number(b.total)), `${t.url}/bill/${b.token}`]) : null;
+  return b?.leadId && (await hasPhone(tx, tenantId, b.leadId)) ? addTemplate(tx, tenantId, b.leadId, b.kind === "estimate" ? "accelsmb_estimate" : "accelsmb_invoice", [t.name, b.number, formatPaise(Number(b.total)), `${t.url}/bill/${b.token}`]) : null;
 }
 
 const BILL = `b.id, b.kind, b.bill_number::float8 as number, b.purpose, b.title, b.lines, b.discount_paise::float8 as "discountPaise", b.total_paise::float8 as "totalPaise", b.status, b.note, b.due_on::text as "dueOn", b.valid_until::text as "validUntil", b.created_at as "createdAt", b.paid_at as "paidAt", b.paid_how as "paidHow", b.token, b.lead_id as "leadId", coalesce(l.name, '') as name, l.phone, b.details`;
@@ -63,7 +65,7 @@ export async function paidIn(tx: Tx, tenantId: string, billId: string, how: stri
   if (b.leadId) {
     await reward(tx, tenantId, b.leadId, Number(b.total), `bill:${billId}`);
     await tx.query("update leads_crm set stage = 'won', last_interaction_at = now() where tenant_id = $1 and id = $2", [tenantId, b.leadId]);
-    sends.push(await addTemplate(tx, tenantId, b.leadId, "accelsmb_receipt", [t.name, formatPaise(Number(b.total)), `${t.url}/bill/${b.token}`]));
+    if (await hasPhone(tx, tenantId, b.leadId)) sends.push(await addTemplate(tx, tenantId, b.leadId, "accelsmb_receipt", [t.name, formatPaise(Number(b.total)), `${t.url}/bill/${b.token}`]));
   }
   return sends;
 }

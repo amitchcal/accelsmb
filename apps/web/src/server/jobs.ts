@@ -3,6 +3,7 @@ import { formatPaise, istDay, istTime, renderTemplate, templateLocale, type Brie
 import type { Tx } from "@accelsmb/db";
 import { alertBusiness } from "./alerts";
 import { dropUnpaid } from "./bookings";
+import { figuresFor } from "./before-after";
 import { sendCampaigns } from "./campaigns";
 import { addTemplate, answer, deliver } from "./chat";
 import { getDb } from "./db";
@@ -30,22 +31,22 @@ export async function planReview(tx: Tx, tenantId: string, leadId: string, order
 
 export const briefData = async (tx: Tx, tenantId: string): Promise<BriefData> => {
   const day = "(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')";
-  const [r] = await tx.query<Omit<BriefData, "salesPaise" | "averageRating"> & { sales: string; avg: string | null }>(
+  const [r] = await tx.query<Omit<BriefData, "salesPaise" | "averageRating"> & { avg: string | null }>(
     `select (select count(*)::int from leads_crm where tenant_id = $1 and created_at >= ${day}) as leads,
        (select count(distinct conversation_id)::int from messages where tenant_id = $1 and author = 'customer' and created_at >= ${day}) as chats,
        (select count(*)::int from calls where tenant_id = $1 and created_at >= ${day}) as calls,
        (select count(*)::int from calls where tenant_id = $1 and created_at >= ${day} and outcome = 'missed') as "missedCalls",
        (select count(*)::int from calls where tenant_id = $1 and created_at >= ${day} and recovered) as recovered,
        (select count(*)::int from orders where tenant_id = $1 and created_at >= ${day} and status not in ('REJECTED','CANCELLED')) as orders,
-       (select coalesce(sum(total_paise), 0) from orders where tenant_id = $1 and created_at >= ${day} and status not in ('REJECTED','CANCELLED')) as sales,
        (select count(*)::int from reviews where tenant_id = $1 and rated_at >= ${day}) as reviews,
        (select round(avg(rating), 1) from reviews where tenant_id = $1 and rated_at >= ${day}) as avg,
        (select count(*)::int from conversations where tenant_id = $1 and needs_human) as waiting,
        (select count(*)::int from reviews where tenant_id = $1 and ticket = 'open') as tickets`, [tenantId]);
-  const { sales, avg, ...rest } = r!;
-  return { ...rest, salesPaise: Number(sales), averageRating: avg === null ? null : Number(avg) };
+  // Sales follow the same rule as the month and the reports: delivered orders and paid invoices.
+  const { avg, ...rest } = r!, { salesPaise } = await figuresFor(tx, tenantId, istDay(), istDay());
+  return { ...rest, salesPaise, averageRating: avg === null ? null : Number(avg) };
 };
-const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d.calls} calls (${d.missedCalls} missed), ${d.orders} orders worth ${formatPaise(d.salesPaise)}, ${d.reviews} reviews, ${d.waiting} chats and ${d.tickets} complaints waiting`;
+const briefLine = (d: BriefData) => `${d.leads} new leads, ${d.chats} chats, ${d.calls} calls (${d.missedCalls} missed), ${d.orders} orders, sales of ${formatPaise(d.salesPaise)}, ${d.reviews} reviews, ${d.waiting} chats and ${d.tickets} complaints waiting`;
 
 /** Work that happens on time rather than on a click. Safe to run as often as you like, and from two places at once. */
 export async function runJobs(now = new Date()): Promise<Record<string, number>> {

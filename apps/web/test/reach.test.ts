@@ -47,6 +47,22 @@ describe("the owner's view and the shop's view (OWN-01, OWN-02)", () => {
     await ok(call("PATCH", `/tenants/${t}/staff/${mgr.id}`, OWNER, { toggles: { can_view_analytics: true } }));
     await refused(call("PATCH", `/tenants/${t}/staff/${mgr.id}`, OWNER, { role: "owner" }), 403);
   });
+  it("counts today's sales by the same rule as the month: delivered orders and paid invoices", async () => {
+    const b = async () => (await ok<AppHome>(call("GET", "/home", OWNER))).business!, was = await b();
+    expect(was.month.salesPaise).toBeGreaterThanOrEqual(was.today.salesPaise);
+    const [lead] = await sql<{ id: string }>("select id from leads_crm where tenant_id = $1 and phone is null limit 1", [t]);
+    const { id } = await ok<{ id: string }>(call("POST", `/tenants/${t}/bills`, OWNER, { kind: "invoice", leadId: lead!.id, title: "Office party", lines: [{ name: "Party menu", qty: 1, pricePaise: 1_600_000 }] }));
+    expect((await b()).today.salesPaise).toBe(was.today.salesPaise);
+    await ok(call("POST", `/tenants/${t}/bills/${id}/paid`, OWNER, { how: "upi" }));
+    const now = await b(); expect(now.today.salesPaise - was.today.salesPaise).toBe(1_600_000); expect(now.month.salesPaise - was.month.salesPaise).toBe(1_600_000);
+    const [o] = await sql<{ id: string; status: string; total: string }>("select id, status, total_paise as total from orders where tenant_id = $1 and status not in ('DELIVERED','REJECTED','CANCELLED') limit 1", [t]);
+    if (o) { await sql("update orders set created_at = now() where id = $1", [o.id]); const x = await b(); expect(x.today.salesPaise).toBe(now.today.salesPaise); expect(x.month.salesPaise).toBe(now.month.salesPaise); }
+  });
+  it("refuses an owner's change to an owner, their own row included", async () => {
+    const me = (await ok<StaffMember[]>(call("GET", `/tenants/${t}/staff`, OWNER))).find((s) => s.phone === OWNER)!;
+    for (const v of [{ role: "operator" }, { role: "delegated_manager" }, { isActive: false }]) await refused(call("PATCH", `/tenants/${t}/staff/${me.id}`, OWNER, v), 404);
+    expect((await sql("select role, is_active from tenant_users where id = $1", [me.id]))[0]).toEqual({ role: "owner", is_active: true });
+  });
   it("never leaves a business without an owner", async () => {
     const [u] = (await ok<StaffMember[]>(call("GET", `/tenants/${salon}/staff`, ADMIN))).filter((s) => s.role === "owner");
     await refused(call("PATCH", `/tenants/${salon}/staff/${u!.id}`, ADMIN, { isActive: false }), 409, "last_owner");
