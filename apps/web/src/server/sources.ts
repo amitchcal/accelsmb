@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { LinkTarget, Medium, Principal, SourceLink, SourceRow, linkSchema } from "@accelsmb/core";
+import { contentOn, fromSearch, istDay, type LinkTarget, type Medium, type Principal, type SourceLink, type SourceRow, type linkSchema, type visitSchema } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { as, log, openTenant, tenantOf, type Tenant } from "./common";
@@ -15,7 +15,7 @@ export const linkUrl = (t: { url: string }, code: string) => `${t.url}/go/${code
 const LINK = `k.id, k.code, k.label, k.medium, k.target, k.message, k.visits, k.is_active as "isActive", (select count(*)::int from leads_crm l where l.link_id = k.id) as leads`;
 export const listLinks = (who: Principal, id: string): Promise<SourceLink[]> => as(who, async (tx) => {
   const t = await tenantOf(tx, id);
-  return (await tx.query<Omit<SourceLink, "url">>(`select ${LINK} from source_links k where k.tenant_id = $1 order by k.is_active desc, k.created_at desc`, [id])).map((k) => ({ ...k, url: linkUrl(t, k.code) }));
+  return (await tx.query<Omit<SourceLink, "url">>(`select ${LINK} from source_links k where k.tenant_id = $1 and k.content_id is null order by k.is_active desc, k.created_at desc`, [id])).map((k) => ({ ...k, url: linkUrl(t, k.code) }));
 });
 export const createLink = (who: Principal, id: string, v: z.output<typeof linkSchema>) => as(who, async (tx) => {
   const t = await tenantOf(tx, id);
@@ -27,27 +27,52 @@ export const createLink = (who: Principal, id: string, v: z.output<typeof linkSc
 export const setLink = (who: Principal, id: string, linkId: string, on: boolean) => as(who, async (tx) => { if (!(await tx.query("update source_links set is_active = $3 where tenant_id = $1 and id = $2 returning id", [id, linkId, on])).length) throw notFound(); });
 
 const PATH: Record<Exclude<LinkTarget, "whatsapp">, string> = { site: "", order: "/order", book: "/book", club: "/club", estimate: "/estimate" };
+const cookie = (name: string, value: string) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}`;
+/** One for each client, because several clients can share our own address. Holds "piece~s": the first piece, and "s" when a search brought them. */
+const firstName = (siteId: string) => `accelsmb_first_${siteId.slice(0, 8)}`;
+export const firstOf = (req: Request, siteId: string) => new RegExp(`(?:^|;\\s*)${firstName(siteId)}=([0-9a-f-]{0,36}~s?)(?:;|$)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
+const countVisit = (tx: Tx, id: string, piece: string) => tx.query("insert into content_visits (tenant_id, content_id, day, visits) values ($1,$2,$3,1) on conflict (tenant_id, content_id, day) do update set visits = content_visits.visits + 1", [id, piece, istDay()]);
+/** A page of the client's website was opened. Remembers for 30 days which page was first and whether a search led to it, and counts reads of articles and area pages (ORG-09). Nothing about the visitor is stored. */
+export async function visit(siteId: string, v: z.output<typeof visitSchema>, req: Request): Promise<Response> {
+  const page = /\/(articles|areas)\/([a-z0-9-]{1,80})\/?$/.exec(v.path), had = firstOf(req, siteId);
+  const piece = await as(bot(siteId), async (tx) => {
+    const t = await openTenant(tx, siteId);
+    if (!page || !contentOn(t, page[1] === "areas" ? "content_areas" : "content_articles")) return null;
+    const [c] = await tx.query<{ id: string }>("select id from content_items where tenant_id = $1 and kind = $2 and slug = $3 and live is not null", [siteId, page[1] === "areas" ? "area" : "article", page[2]]);
+    if (c) await countVisit(tx, siteId, c.id);
+    return c?.id ?? null;
+  });
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store", ...(had ? {} : { "set-cookie": cookie(firstName(siteId), `${piece ?? ""}~${fromSearch(v.from) ? "s" : ""}`) }) } });
+}
 /** Someone opened a printed code or a shared link: count it, remember the source for 30 days, and send them on. */
-export async function follow(siteId: string, base: string, code: string): Promise<{ to: string; cookie: string } | null> {
+export async function follow(siteId: string, base: string, code: string, first = ""): Promise<{ to: string; cookies: string[] } | null> {
   if (!/^[a-z0-9]{4,16}$/.test(code)) return null;
   return as(bot(siteId), async (tx) => {
     const t = await openTenant(tx, siteId);
-    const [k] = await tx.query<{ target: LinkTarget; message: string }>("update source_links set visits = visits + 1 where tenant_id = $1 and code = $2 and is_active returning target, message", [siteId, code]);
+    const [k] = await tx.query<{ target: LinkTarget; message: string; piece: string | null }>("update source_links set visits = visits + 1 where tenant_id = $1 and code = $2 and is_active returning target, message, content_id as piece", [siteId, code]);
     if (!k) return null;
-    const to = k.target === "whatsapp" ? whatsappLink(t, `${k.message || "Hello"} [${code}]`) : `${base}${PATH[k.target]}` || "/";
-    return { to, cookie: `${COOKIE}=${code}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}` };
+    const [p] = k.piece ? await tx.query<{ kind: string; slug: string }>("select kind, slug from content_items where tenant_id = $1 and id = $2 and live is not null", [siteId, k.piece]) : [];
+    if (k.piece && !p) await countVisit(tx, siteId, k.piece); // a page counts its own visits when it opens
+    const to = p ? `${base}/${p.kind === "area" ? "areas" : "articles"}/${p.slug}` : k.target === "whatsapp" ? whatsappLink(t, `${k.message || "Hello"} [${code}]`) : `${base}${PATH[k.target]}` || "/";
+    return { to, cookies: [cookie(COOKIE, code), ...(k.piece && !first ? [cookie(firstName(siteId), `${k.piece}~`)] : [])] };
   });
 }
 export const whatsappLink = (t: Pick<Tenant, "profile">, text: string) => `https://wa.me/${t.profile.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
-export const sourceOf = (req: Request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z0-9]{4,16})(?:;|$)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+const linkOf = (req: Request) => new RegExp(`(?:^|;\\s*)${COOKIE}=([a-z0-9]{4,16})(?:;|$)`).exec(req.headers.get("cookie") ?? "")?.[1] ?? null;
+/** "code~piece~s": the shared link they last followed, the first piece they saw, and whether a search led there. Any part may be empty. */
+export const sourceOf = (req: Request): string | null => { const link = linkOf(req), site = /\/site\/([0-9a-f-]{36})\//.exec(req.url)?.[1], first = site ? firstOf(req, site) : ""; return link || first ? `${link ?? ""}~${first}` : null; };
 /** A chat opened from a tagged WhatsApp link carries its code in square brackets. */
 export const codeInText = (text: string) => /\[([a-z0-9]{4,16})\]\s*$/.exec(text)?.[1] ?? null;
 
 const USUAL: Record<string, Medium> = { website: "website", order: "website", call: "phone", voice: "phone", manual: "walkin", booking: "website", estimate: "website", referral: "referral", meta_ads: "ads", instagram: "social", justdial: "other", indiamart: "other" };
 /** Notes where a person came from, once. The first source is kept: a later visit does not rewrite it. */
-export async function attribute(tx: Tx, tenantId: string, leadId: string, source: string, code: string | null | undefined): Promise<void> {
-  const [k] = code ? await tx.query<{ id: string; medium: Medium }>("select id, medium from source_links where tenant_id = $1 and code = $2", [tenantId, code]) : [];
-  await tx.query("update leads_crm set medium = $3, link_id = $4 where tenant_id = $1 and id = $2 and (medium is null or (link_id is null and $4::uuid is not null and created_at > now() - interval '10 minutes'))", [tenantId, leadId, k?.medium ?? USUAL[source] ?? "other", k?.id ?? null]);
+export async function attribute(tx: Tx, tenantId: string, leadId: string, source: string, from: string | null | undefined): Promise<void> {
+  const [code, first, search] = (from ?? "").split("~");
+  const [k] = code ? await tx.query<{ id: string; medium: Medium; piece: string | null }>("select id, medium, content_id as piece from source_links where tenant_id = $1 and code = $2", [tenantId, code]) : [];
+  await tx.query("update leads_crm set medium = $3, link_id = $4 where tenant_id = $1 and id = $2 and (medium is null or (link_id is null and $4::uuid is not null and created_at > now() - interval '10 minutes'))", [tenantId, leadId, k?.medium ?? (search && USUAL[source] === "website" ? "search" : USUAL[source]) ?? "other", k?.id ?? null]);
+  // Only for someone new. A regular customer who reads an article was not brought by it.
+  const piece = first || k?.piece;
+  if (piece) await tx.query("update leads_crm l set first_piece_id = c.id from content_items c where l.tenant_id = $1 and l.id = $2 and l.first_piece_id is null and l.created_at > now() - interval '10 minutes' and c.tenant_id = $1 and c.id::text = $3", [tenantId, leadId, piece]);
 }
 
 /** Which source brought people, and how much they went on to spend (ANA-04). */

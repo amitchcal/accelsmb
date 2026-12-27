@@ -53,7 +53,7 @@ describe("the calendar (ORG-03)", () => {
   it("is refused while a switch is off, and cannot be turned on for a clinic", async () => {
     await refused(call("GET", at("", "salon"), SALON), 409, "not_set_up"); await refused(call("POST", at("", "salon"), ADMIN, { title: "Salon", kind: "post", channel: "facebook", day: soon }), 409, "not_set_up");
     const flags = async (more: object) => { const [t] = await sql<{ modules: object }>("select modules from tenants where id = $1", [T.biryani]); await ok(call("PATCH", `/tenants/${T.biryani}`, ADMIN, { modules: { ...t!.modules, ...more } })); };
-    await flags({ content_google_posts: false }); await refused(call("POST", at(), ADMIN, { title: "Google", kind: "post", channel: "google", day: soon }), 409, "not_set_up"); expect((await view(ADMIN)).channels).not.toContain("google"); await flags({ content_google_posts: true });
+    await flags({ content_google_posts: false }); await refused(call("POST", at(), ADMIN, { title: "Google", kind: "post", channel: "google", day: soon }), 409, "not_set_up"); expect((await view(ADMIN)).choices.map((c) => c.channel)).not.toContain("google"); await flags({ content_google_posts: true });
     await refused(call("PATCH", `/tenants/${T.clinic}`, ADMIN, { modules: { content: true } }), 409, "not_set_up"); expect((await sql<{ on: string | null }>("select modules->>'content' as on from tenants where id = $1", [T.clinic]))[0]!.on).not.toBe("true");
   });
 });

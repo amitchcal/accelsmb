@@ -50,6 +50,12 @@
 
 **Content.** The agency plans and writes posts; the client opens each one and approves it. An approval belongs to the exact words, photo, place and day that were read: a change sends the post back for approval, and the database refuses an approved or posted state without one. Every price, offer, code and time written in figures is compared with what the business has saved, before the client sees it and again when they approve. An amount written out in words is left for the client to notice. The app does not post: a person copies the words, downloads the photo and marks it as posted. Clinics, pharmacies and labs cannot have this yet, because health claims are not checked.
 
+**Pages on the website.** Articles and area pages are pieces of the same calendar and need the same approval. Publishing copies the approved version into `content_items.live`; visitors see only that copy, so a later change waits for approval while the old page stays up. The database refuses a live copy without an approval. A price is kept as `[price: Item name]` and filled in when the page is drawn. An area page appears only while an outlet really serves the place (`servesArea`), needs three facts no other area page uses, and is stopped when more than half of its runs of four words are also on another area page.
+
+**Results.** `POST /site/:site/visit` counts reads of a page by day and remembers in a cookie, for 30 days, the first page and whether a search or an answering assistant led to it. Nothing about the visitor is stored until they write, order or book; then the new person keeps the first piece (`leads_crm.first_piece_id`). A post is counted through its own tagged link. A person who was already a customer is not credited to a page.
+
+**Photos from the client.** Only the client's head office can share one, because the permission is theirs. Each photo is drawn again as a new JPEG, which drops the location. Every Monday from 10 am the client is asked for up to four: two items, an outlet and an area that have waited longest. A photo taken back is erased; one in use must first be changed on its post or page.
+
 **Codes and points.** A welcome code works once, for the number it was made for. Points are kept as a list of additions and uses, so the balance can always be explained. Club codes are sent only to the WhatsApp number itself.
 
 **Where customers come from.** Each printed QR code or shared link has a code. The first source is remembered for 30 days on the website and kept with the customer, so reports can show which link brought sales.

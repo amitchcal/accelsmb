@@ -53,3 +53,11 @@ test("content in the app: the owner reads and approves two posts, then marks one
   // The first one that can still be opened is the earliest approved post.
   await page.getByRole("button", { name: "Open and read" }).first().click(); await page.getByRole("button", { name: "I have posted it" }).click(); await expect(page.getByText("Posted", { exact: true })).toBeVisible();
 });
+test("content in the app: the owner sends a photo with permission", async ({ page }) => {
+  test.skip(test.info().project.name !== "android", "one phone is enough");
+  await signIn(page, "011"); await page.goto("/tool/content"); await page.getByRole("button", { name: "Send a photo" }).click(); await expect(page.getByRole("button", { name: "Send a photo" })).toHaveCount(0);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Choose the photo" }).click()]);
+  await chooser.setFiles({ name: "plate.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==", "base64") });
+  await page.getByLabel("What the photo shows").fill("A plate from the app"); await page.getByLabel(/^This photo is ours/).click(); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/app-photo.png`, fullPage: true });
+  await page.getByRole("button", { name: "Send a photo" }).click(); await expect(page.getByText("Saved")).toBeVisible();
+});

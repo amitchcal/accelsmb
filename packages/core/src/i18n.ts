@@ -222,6 +222,7 @@ export function errorKey(e: unknown): MessageKey {
   if (code === "budget_used") return "co_budgetUsed";
   if (code === "not_ready") return "co_notReady";
   if (code === "open_first") return "co_openFirst";
+  if (code === "photo_in_use") return "ph_busy";
   if (code === "expired" || code === "unavailable" || code === "plan_ended" || code === "coupon") return "outOfDate";
   if (code === "no_consent") return "needsPhone";
   if (code === "taken" || code === "invalid") return code;

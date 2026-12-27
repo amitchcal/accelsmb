@@ -1,6 +1,7 @@
 import type { OrderLine } from "./api.ts";
 import type { AppointmentStatus, BillPurpose, FileKind, LinkTarget, Medium, ResourceKind, Segment, SequenceStep, CAMPAIGN_TEMPLATES } from "./growth.ts";
 
+import type { ContentChannel, ContentKind } from "./content.ts";
 export interface SourceLink { id: string; code: string; label: string; medium: Medium; target: LinkTarget; message: string; visits: number; leads: number; isActive: boolean; url: string }
 export interface SourceRow { medium: Medium; visits: number; leads: number; customers: number; orders: number; salesPaise: number }
 export interface Coupon { id: string; code: string; label: string; kind: "percent" | "flat"; value: number; minOrderPaise: number; maxDiscountPaise: number | null; reason: string; maxUses: number; uses: number; expiresAt: string | null; isActive: boolean; forName: string | null }
@@ -43,7 +44,9 @@ export interface GooglePost { id: string; summary: string; linkTarget: "site" | 
 export interface GoogleView { ready: boolean; connected: boolean; place: string | null; error: string | null; lastSyncAt: string | null; reviews: GoogleReview[]; posts: GooglePost[] }
 export interface Connection { provider: string; externalId: string | null; status: string; error: string | null; lastSyncAt: string | null }
 
-export interface ReportData { from: string; to: string; leads: number; chats: number; aiReplies: number; calls: number; recovered: number; orders: number; salesPaise: number; bookings: number; reviews: number; averageRating: number | null; googleReviews: number; aggregatorPaise: number; commissionPercent: number; commissionSavedPaise: number; sources: { medium: Medium; leads: number; salesPaise: number }[] }
+/** `traced` is false for a post without a tagged link: nobody can tell what it brought. */
+export interface ContentResult { id: string; title: string; kind: ContentKind; channel: ContentChannel; traced: boolean; visits: number; leads: number; orders: number; salesPaise: number }
+export interface ReportData { from: string; to: string; leads: number; chats: number; aiReplies: number; calls: number; recovered: number; orders: number; salesPaise: number; bookings: number; reviews: number; averageRating: number | null; googleReviews: number; aggregatorPaise: number; commissionPercent: number; commissionSavedPaise: number; sources: { medium: Medium; leads: number; salesPaise: number }[]; /** Each article, area page and post, when the client has the content calendar (ORG-09). */ content?: ContentResult[] }
 export interface Report { id: string; kind: "weekly" | "monthly"; startsOn: string; data: ReportData; createdAt: string }
 export interface EconomicsRow { id: string; name: string; retainerPaise: number; budgetPaise: number; aiPaise: number; tokens: number; whatsappPaise: number; messages: number; voicePaise: number; voiceMinutes: number; costPaise: number; marginPaise: number }
 export interface OutletRow { id: string; name: string; orders: number; directPaise: number; appsPaise: number; counterPaise: number; directShare: number | null; acceptSeconds: number; lost: number; complaints: number; averageRating: number | null }

@@ -3,7 +3,7 @@ import { DAYS, normalisePhone, type Day } from "./domain.ts";
 import type { Hours } from "./schemas.ts";
 
 // ---- Where customers come from
-export const MEDIUMS = ["maps", "ads", "qr", "cold", "referral", "social", "website", "phone", "walkin", "other"] as const;
+export const MEDIUMS = ["maps", "ads", "qr", "cold", "referral", "social", "website", "search", "phone", "walkin", "other"] as const;
 export type Medium = (typeof MEDIUMS)[number];
 export const LINK_MEDIUMS = ["maps", "ads", "qr", "cold", "referral", "social", "website", "other"] as const;
 export const LINK_TARGETS = ["site", "order", "book", "club", "estimate", "whatsapp"] as const;

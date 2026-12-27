@@ -98,7 +98,7 @@ export async function placeOrder(id: string, v: z.output<typeof placeOrderSchema
     const token = newToken(), customer = { name: v.name, phone: v.phone, address: v.fulfilment === "delivery" ? v.address : "", ...(v.fulfilment === "delivery" && v.place ? v.place : {}), ...(q.km === null ? {} : { km: q.km }), prep: q.prep };
     const [made] = await tx.query<{ id: string; number: string }>(
       `insert into orders (tenant_id, node_id, lead_id, channel, fulfilment, customer, items, subtotal_paise, delivery_fee_paise, total_paise, payment_mode, note, token, confirm_code, request_key, coupon_id, discount_paise, scheduled_for, needs_rx, stock_taken, medium)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,(select medium from source_links where tenant_id = $1 and code = $21)) returning id, order_number as number`,
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,(select medium from source_links where tenant_id = $1 and code = split_part($21, '~', 1))) returning id, order_number as number`,
       [id, q.outlet.id, lead.id, v.channel, v.fulfilment, JSON.stringify(customer), JSON.stringify(q.lines), q.subtotalPaise, q.feePaise, q.totalPaise, v.payment, v.note, token, newToken(), v.key, q.couponId, q.discountPaise, v.scheduledFor, rx, taken.length ? JSON.stringify(taken) : null, link]);
     if (picture) await storeFile(tx, id, { leadId: lead.id, orderId: made!.id, kind: rx ? "prescription" : "photo", mime: "image/webp", bytes: picture });
     await tx.query("insert into order_events (tenant_id, order_id, event_type, payload, published_at) values ($1,$2,'order.PLACED','{\"by\":\"customer\"}', now())", [id, made!.id]);

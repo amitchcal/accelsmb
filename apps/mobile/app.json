@@ -35,6 +35,14 @@
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Lets you choose photos of your work to share for your website and posts.",
+          "cameraPermission": "Lets you take photos of your work to share for your website and posts.",
+          "microphonePermission": false
+        }
       ]
     ]
   }

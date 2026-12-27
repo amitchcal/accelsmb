@@ -62,7 +62,7 @@ async function client(tx: Tx, s: Extra) {
 
 /** A content calendar to look at: one piece in each state, for the food chain only. */
 async function planned(tx: Tx) {
-  const [t] = await tx.query<{ id: string; owner: string }>(`update tenants t set modules = modules || '{"content":true,"content_social":true,"content_google_posts":true}' where slug = 'demo-biryani' and not exists (select 1 from content_items where tenant_id = t.id) returning id, (select id from tenant_users u where u.tenant_id = t.id and u.role = 'operator' and u.node_id is null order by u.created_at limit 1) as owner`);
+  const [t] = await tx.query<{ id: string; owner: string }>(`update tenants t set modules = modules || '{"content":true,"content_social":true,"content_google_posts":true,"content_articles":true,"content_areas":true}' where slug = 'demo-biryani' and not exists (select 1 from content_items where tenant_id = t.id) returning id, (select id from tenant_users u where u.tenant_id = t.id and u.role = 'operator' and u.node_id is null order by u.created_at limit 1) as owner`);
   if (!t) return;
   const PIECES: [string, string, string, number, string, string][] = [
     ["Sunday biryani", "post", "facebook", 1, "waiting", "Sunday is for biryani. Our Mutton Biryani is slow-cooked in sealed pots, in small batches through the day. ₹380, served with raita and salad."],
@@ -72,6 +72,14 @@ async function planned(tx: Tx) {
     ["Veg Biryani day", "post", "facebook", 0, "approved", "Veg Biryani, ₹220. Slow-cooked, with raita and salad on the side."],
   ];
   for (const [title, kind, channel, days, status, body] of PIECES) await tx.query(`insert into content_items (tenant_id, title, kind, channel, day, status, body, approved_at, approved_version, approved_by) values ($1,$2,$3,$4,$5,$6,$7, case when $6 = 'approved' then now() end, case when $6 = 'approved' then 1 end, case when $6 = 'approved' then $8::uuid end)`, [t.id, title, kind, channel, addDays(istDay(), days), status, body, t.owner]);
+  // Pages need the client's own domain. Where real domains are in use, a made-up one would break the sample site's address, so it is left out.
+  if (process.env.CUSTOM_DOMAINS === "1") return;
+  await tx.query("update tenants set custom_domain = 'demo-biryani.example.com' where id = $1 and custom_domain is null", [t.id]);
+  const [hq] = await tx.query<{ lat: number; lng: number }>("select lat, lng from nodes where tenant_id = $1 and is_hq", [t.id]);
+  const page = { title: "Biryani near the sample lake", description: "Slow-cooked biryani brought to homes near the sample lake.", author: "", photoId: null, area: { name: "Sample Lake", lat: hq!.lat, lng: hq!.lng, facts: ["Cars cannot enter the lake lane, so our rider meets you at the gate.", "On fair days the lane is crowded, so please order a little early.", "The temple steps are an easy place to meet the rider."] },
+    body: "Many homes near the lake order for the evening.\n\n## What people here order\n\nChicken Biryani at [price: Chicken Biryani] is a good place to start. For a lighter meal, Veg Biryani is [price: Veg Biryani].\n\n- Served with raita and salad\n- Cooked in small batches through the day" };
+  await tx.query(`insert into content_items (tenant_id, title, kind, channel, day, status, body, slug, description, area, live, approved_at, approved_version, approved_by, posted_at, live_at, first_live_at) values ($1,$2,'area','website',$3,'published',$4,'sample-lake',$5,$6,$7,now(),1,$8,now(),now(),now())`, [t.id, page.title, istDay(), page.body, page.description, JSON.stringify(page.area), JSON.stringify(page), t.owner]);
+  await tx.query("insert into content_items (tenant_id, title, kind, channel, day, status, body, slug, description) values ($1,'How to plan biryani for a party','article','website',$2,'draft',$3,'plan-biryani-for-a-party','What to decide before you order biryani for guests.')", [t.id, addDays(istDay(), 4), "Count the guests first, then choose the biryani.\n\n## How much to order\n\nFor more than 20 people, please tell us one day before.\n\n## What it costs\n\nMutton Biryani is [price: Mutton Biryani]."]);
 }
 
 async function content(tx: Tx, id: string, slug: string) {

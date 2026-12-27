@@ -1,8 +1,8 @@
 import { CalendarDays, MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { DAYS, clock, customerText, dayName, formatPaise, hasFeature, isOpen, type CustomerKey } from "@accelsmb/core";
-import { bookingChoices } from "@/server/bookings";
-import { findSite, needSite, pageMeta, picture, pictureKinds, structuredData } from "@/server/storefront";
+import { DAYS, clock, customerText, dayName, formatPaise, isOpen, type CustomerKey } from "@accelsmb/core";
+import { findSite, needSite, pageMeta, picture, pictureKinds, siteParts, structuredData } from "@/server/storefront";
+import { PageLinks } from "./content-parts";
 import { Dock } from "./dock";
 import { SiteFooter } from "./footer";
 import { ContactForm } from "./simple-forms";
@@ -20,10 +20,10 @@ export default async function SiteHome({ params }: Props) {
   const wa = p.whatsapp && `https://wa.me/${p.whatsapp.slice(1)}`, open = isOpen(p.hours);
   const hero = s.media.find((m) => m.kind === "hero"), photos = s.media.filter((m) => m.kind === "gallery");
   const groups = [...Map.groupBy(s.items, (i) => i.category)];
-  const canBook = (await bookingChoices(s.id)).length > 0, estimates = (["catering", "gifting", "bridal", "tests"] as const).some((f) => hasFeature(s.vertical, f));
+  const { articles, areas, canBook, estimates } = await siteParts(s);
   const ways = ([["send", "sendPicture", pictureKinds(s).length > 0], ["estimate", "askEstimate", estimates], ["club", "club", true]] as const).filter(([, , on]) => on);
   const heading = "sign-type mb-5 text-4xl sm:text-5xl";
-  const jump = [["offer", groups.length > 0], ["about", !!p.about], ["questions", s.faqs.length > 0], ["visit", true]] as const;
+  const jump = [["offer", groups.length > 0], ["about", !!p.about], ["questions", s.faqs.length > 0], ["articles", articles.length > 0], ["areasServed", areas.length > 0], ["visit", true]] as const;
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData(s, url) }} />
@@ -68,6 +68,8 @@ export default async function SiteHome({ params }: Props) {
         </div>}
         {s.faqs.length > 0 && <section id="questions" className="scroll-mt-6"><h2 className={heading}>{t("questions")}</h2>
           <dl className="grid gap-x-14 gap-y-7 md:grid-cols-2">{s.faqs.map((f) => <div key={f.question}><dt><h3 className="text-xl font-bold">{f.question}</h3></dt><dd className="mt-1 max-w-prose whitespace-pre-line text-lg">{f.answer}</dd></div>)}</dl></section>}
+        {articles.length > 0 && <section id="articles" className="scroll-mt-6"><h2 className={heading}><Link href={`${base}/articles`} className="underline-offset-8 hover:underline">{t("articles")}</Link></h2><PageLinks pages={articles.slice(0, 3)} base={base} /></section>}
+        {areas.length > 0 && <section id="areasServed" className="scroll-mt-6"><h2 className={heading}><Link href={`${base}/areas`} className="underline-offset-8 hover:underline">{t("areasServed")}</Link></h2><PageLinks pages={areas.slice(0, 12)} base={base} short /></section>}
         <section id="visit" className="scroll-mt-6"><h2 className={heading}>{t("visit")}</h2>
           <div className="grid gap-10 md:grid-cols-2">
             <address className="grid content-start justify-items-start gap-2 text-xl not-italic">{place && <p>{place}</p>}

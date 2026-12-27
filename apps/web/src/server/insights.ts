@@ -1,4 +1,4 @@
-import { addDays, addMonths, istDay, weekday, DAYS, posSaleSchema, type DayClose, type EconomicsRow, type OutletRow, type Principal, type Report, type ReportData, type StaffDay, type cashSchema } from "@accelsmb/core";
+import { contentOn, type ContentResult, addDays, addMonths, istDay, weekday, DAYS, posSaleSchema, type DayClose, type EconomicsRow, type OutletRow, type Principal, type Report, type ReportData, type StaffDay, type cashSchema } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { alertBusiness } from "./alerts";
@@ -30,7 +30,19 @@ export async function reportData(tx: Tx, id: string, from: string, to: string): 
        (select coalesce(sum(total_paise), 0) from pos_sales where tenant_id = $1 and channel in ('swiggy','zomato') and ${IST("sold_at")} ${span}) as aggregator`, [id, from, to]);
   const n = Object.fromEntries(Object.entries(r!).map(([k, v]) => [k, Number(v)])) as Record<string, number>;
   const sources = (await tx.query<{ medium: string; sales: string; leads: number }>(`select coalesce(l.medium, 'other') as medium, count(distinct l.id)::int as leads, coalesce(sum(o.total_paise), 0) as sales from leads_crm l left join orders o on o.lead_id = l.id and o.status = 'DELIVERED' and ${IST("o.created_at")} ${span} where l.tenant_id = $1 and (${IST("l.created_at")} ${span} or o.id is not null) group by 1 order by 3 desc, 2 desc limit 8`, [id, from, to])).map((s) => ({ medium: s.medium as ReportData["sources"][number]["medium"], leads: s.leads, salesPaise: Number(s.sales) }));
-  return { from, to, leads: n.leads!, chats: n.chats!, aiReplies: n.aiReplies!, calls: n.calls!, recovered: n.recovered!, orders: n.orders!, salesPaise: n.sales! + n.billed!, bookings: n.bookings!, reviews: n.reviews!, averageRating: n.rating || null, googleReviews: n.googleReviews!, aggregatorPaise: n.aggregator!, commissionPercent: t.growth.commissionPercent, commissionSavedPaise: Math.round((n.sales! * t.growth.commissionPercent) / 100), sources };
+  return { from, to, leads: n.leads!, chats: n.chats!, aiReplies: n.aiReplies!, calls: n.calls!, recovered: n.recovered!, orders: n.orders!, salesPaise: n.sales! + n.billed!, bookings: n.bookings!, reviews: n.reviews!, averageRating: n.rating || null, googleReviews: n.googleReviews!, aggregatorPaise: n.aggregator!, commissionPercent: t.growth.commissionPercent, commissionSavedPaise: Math.round((n.sales! * t.growth.commissionPercent) / 100), sources, ...(contentOn(t) ? { content: await contentResults(tx, id, from, to) } : {}) };
+}
+/** What each piece brought between two days: every page on the website, every post that went out then, and anything older that still brings people (ORG-09). */
+export async function contentResults(tx: Tx, id: string, from: string, to: string): Promise<ContentResult[]> {
+  const span = "between $2::date and $3::date";
+  return (await tx.query<Omit<ContentResult, "salesPaise"> & { sales: string }>(
+    `with v as (select content_id as id, sum(visits)::int as n from content_visits where tenant_id = $1 and day ${span} group by 1),
+       l as (select first_piece_id as id, count(*)::int as n from leads_crm where tenant_id = $1 and first_piece_id is not null and ${IST("created_at")} ${span} group by 1),
+       o as (select l.first_piece_id as id, count(*)::int as n, sum(x.paise) as sales from leads_crm l join (select lead_id, total_paise as paise from orders where tenant_id = $1 and status = 'DELIVERED' and ${IST("created_at")} ${span}
+              union all select lead_id, total_paise from bills where tenant_id = $1 and kind = 'invoice' and status = 'paid' and ${IST("paid_at")} ${span}) x on x.lead_id = l.id where l.tenant_id = $1 and l.first_piece_id is not null group by 1)
+     select c.id, c.title, c.kind, c.channel, (c.channel = 'website' or exists (select 1 from source_links k where k.content_id = c.id)) as traced, coalesce(v.n, 0) as visits, coalesce(l.n, 0) as leads, coalesce(o.n, 0) as orders, coalesce(o.sales, 0) as sales
+     from content_items c left join v on v.id = c.id left join l on l.id = c.id left join o on o.id = c.id
+     where c.tenant_id = $1 and (v.n > 0 or l.n > 0 or o.n > 0 or (c.live is not null and ${IST("c.first_live_at")} <= $3::date) or (c.channel <> 'website' and c.posted_at is not null and ${IST("c.posted_at")} ${span})) order by 9 desc, 7 desc, 6 desc, c.title limit 60`, [id, from, to])).map(({ sales, ...r }) => ({ ...r, salesPaise: Number(sales) }));
 }
 export const listReports = (who: Principal, id: string): Promise<Report[]> => as(who, async (tx) => (await tx.query<Report>(`select id, kind, starts_on::text as "startsOn", data, created_at as "createdAt" from reports where tenant_id = $1 order by starts_on desc, kind limit 60`, [id])).map((r) => ({ ...r, createdAt: iso(r.createdAt)! })));
 export const getReport = async (who: Principal, id: string, reportId: string): Promise<Report & { business: string }> => { const r = (await listReports(who, id)).find((x) => x.id === reportId); if (!r) throw notFound(); return { ...r, business: (await as(who, (tx) => tenantOf(tx, id))).name }; };

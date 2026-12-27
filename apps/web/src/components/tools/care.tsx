@@ -75,7 +75,8 @@ function ReportSheet({ ctx, report: r, t }: { ctx: Ctx; report: Report; t: Retur
     <article className="panel grid gap-4 p-5"><h2 className="text-xl font-bold">{t(r.kind)}, {dayText(d.from, ctx.locale)} – {dayText(d.to, ctx.locale)}</h2>
       <p className="text-lg">{t("sales")} <strong className="block text-4xl tabular-nums">{formatPaise(d.salesPaise)}</strong></p>
       {d.commissionSavedPaise > 0 && <p className="rounded-lg bg-tint p-4"><strong>{t("commissionSaved")}: {formatPaise(d.commissionSavedPaise)}</strong><span className="block text-muted">{t("commissionHelp")} {d.commissionPercent}%</span></p>}
-      <dl className="grid gap-x-8 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line py-2"><dt>{k}</dt><dd className="font-bold tabular-nums">{v}</dd></div>)}</dl></article>
+      <dl className="grid gap-x-8 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-line py-2"><dt>{k}</dt><dd className="font-bold tabular-nums">{v}</dd></div>)}</dl>
+      {!!d.content?.length && <section className="grid gap-2"><h3 className="text-lg font-bold">{t("co_results")}</h3><p className="text-muted">{t("co_resultsHelp")}</p><ul className="divide-y divide-line">{d.content.map((c) => <li key={c.id} className="grid gap-x-6 py-2 sm:grid-cols-[1fr_auto]"><p><strong>{c.title}</strong> <span className="text-muted">{t(`co_${c.kind}`)}, {t(`ch_${c.channel}`)}</span></p><p className="tabular-nums sm:text-right">{c.traced ? <>{t("co_visits")}: {c.visits}. {t("newLeads")}: {c.leads}. {t("orders")}: {c.orders}. {formatPaise(c.salesPaise)}</> : t("co_untraced")}</p></li>)}</ul></section>}</article>
   );
 }
 export function Support({ ctx }: { ctx: Ctx }) {
