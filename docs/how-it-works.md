@@ -48,6 +48,8 @@
 
 **Offers.** The agency prepares an offer and the client approves it. It goes only to people who agreed, never after STOP, between 9 am and 9 pm, and one person gets at most one nudge in about 20 hours.
 
+**Content.** The agency plans and writes posts; the client opens each one and approves it. An approval belongs to the exact words, photo, place and day that were read: a change sends the post back for approval, and the database refuses an approved or posted state without one. Every price, offer, code and time written in figures is compared with what the business has saved, before the client sees it and again when they approve. An amount written out in words is left for the client to notice. The app does not post: a person copies the words, downloads the photo and marks it as posted. Clinics, pharmacies and labs cannot have this yet, because health claims are not checked.
+
 **Codes and points.** A welcome code works once, for the number it was made for. Points are kept as a list of additions and uses, so the balance can always be explained. Club codes are sent only to the WhatsApp number itself.
 
 **Where customers come from.** Each printed QR code or shared link has a code. The first source is remembered for 30 days on the website and kept with the customer, so reports can show which link brought sales.

@@ -37,7 +37,7 @@ test("every public page opens", async ({ page }) => {
 test("every agency screen opens", async ({ page }) => {
   test.skip(test.info().project.name === "android", "same width as iPhone");
   const bad = watch(page); await signIn(page, ADMIN);
-  for (const p of ["", "/requests", "/prospects", "/economics", "/agency"]) await look(page, `/admin${p}`, `admin${p.replace("/", "-")}`, bad);
+  for (const p of ["", "/requests", "/content", "/prospects", "/economics", "/agency"]) await look(page, `/admin${p}`, `admin${p.replace("/", "-")}`, bad);
   await page.goto("/admin"); const client = await page.getByRole("link", { name: /Biryani/ }).first().getAttribute("href");
   await look(page, client!, "admin-client", bad);
   const tools = await page.getByRole("navigation", { name: "Tools" }).getByRole("link").evaluateAll((a) => a.map((x) => x.getAttribute("href")!));

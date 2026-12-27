@@ -45,6 +45,7 @@ export const seedShowcase = (db: Db): Promise<number> => db.system(async (tx) =>
   if (added) await tx.query(`update tenants set modules = modules || '{"campaigns":true,"payments":true}' where slug in ('demo-biryani','demo-salon','demo-lab','demo-gym','demo-clinic')`);
   for (const [slug, g] of Object.entries(GROWTH)) await tx.query("update tenants set growth = $2 where slug = $1 and growth = '{}'", [slug, JSON.stringify(g)]);
   for (const t of await tx.query<{ id: string; slug: string }>("select id, slug from tenants where slug like 'demo-%' and not exists (select 1 from source_links where tenant_id = tenants.id) order by slug")) await content(tx, t.id, t.slug);
+  if (added) await planned(tx);
   return added;
 });
 
@@ -57,6 +58,20 @@ async function client(tx: Tx, s: Extra) {
   await tx.query("insert into tenant_users (tenant_id, name, phone, role, gets_brief) values ($1,$2,$3,'operator',true)", [id, ...s.owner]);
   for (const [i, [q, a]] of s.faqs.entries()) await tx.query("insert into faqs (tenant_id, question, answer, position) values ($1,$2,$3,$4)", [id, q, a, i]);
   for (const [name, category, price, attributes] of s.items) await tx.query("insert into catalog_items (tenant_id, name, category, price_paise, attributes) values ($1,$2,$3,$4,$5)", [id, name, category, price, JSON.stringify(attributes ?? {})]);
+}
+
+/** A content calendar to look at: one piece in each state, for the food chain only. */
+async function planned(tx: Tx) {
+  const [t] = await tx.query<{ id: string; owner: string }>(`update tenants t set modules = modules || '{"content":true,"content_social":true,"content_google_posts":true}' where slug = 'demo-biryani' and not exists (select 1 from content_items where tenant_id = t.id) returning id, (select id from tenant_users u where u.tenant_id = t.id and u.role = 'operator' and u.node_id is null order by u.created_at limit 1) as owner`);
+  if (!t) return;
+  const PIECES: [string, string, string, number, string, string][] = [
+    ["Sunday biryani", "post", "facebook", 1, "waiting", "Sunday is for biryani. Our Mutton Biryani is slow-cooked in sealed pots, in small batches through the day. ₹380, served with raita and salad."],
+    ["Party orders", "post", "google", 2, "waiting", "Planning a party? For more than 20 people, please tell us one day before and we will have the pots ready."],
+    ["Something sweet", "story", "whatsapp_status", 3, "draft", "End with Firni, ₹95."],
+    ["Winter evenings", "post", "instagram", 5, "idea", ""],
+    ["Veg Biryani day", "post", "facebook", 0, "approved", "Veg Biryani, ₹220. Slow-cooked, with raita and salad on the side."],
+  ];
+  for (const [title, kind, channel, days, status, body] of PIECES) await tx.query(`insert into content_items (tenant_id, title, kind, channel, day, status, body, approved_at, approved_version, approved_by) values ($1,$2,$3,$4,$5,$6,$7, case when $6 = 'approved' then now() end, case when $6 = 'approved' then 1 end, case when $6 = 'approved' then $8::uuid end)`, [t.id, title, kind, channel, addDays(istDay(), days), status, body, t.owner]);
 }
 
 async function content(tx: Tx, id: string, slug: string) {

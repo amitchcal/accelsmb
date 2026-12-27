@@ -1,10 +1,11 @@
 import {
-  VERTICAL_PRESETS, brandSchema, can, profileSchema, quota, TOGGLES,
+  VERTICAL_PRESETS, brandSchema, can, contentAllowed, profileSchema, quota, TOGGLES,
   type AppHome, type CatalogItem, type Capability, type Me, type Principal, type StaffMember, type TenantDetail, type TenantHealth, type Toggles, type Vertical,
   catalogItemSchema, createStaffSchema, createTenantSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema,
 } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
+import { tenantOf } from "./common";
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { IN_STOCK } from "./usage";
@@ -87,6 +88,7 @@ export const updateTenant = (who: Principal, id: string, v: In<typeof updateTena
   const s = setters({ name: v.name, vertical: v.vertical, status: v.status, custom_domain: v.customDomain, default_locale: v.defaultLocale, modules: v.modules && JSON.stringify(v.modules), monthly_budget_paise: v.monthlyBudgetPaise, retainer_paise: v.retainerPaise, whatsapp_phone_number_id: v.whatsappPhoneNumberId, voice_agent_id: v.voiceAgentId, voice_number: v.voiceNumber }, 2);
   if (!s.sql) return;
   if (!(await tx.query(`update tenants set ${s.sql}, updated_at = now() where id = $1 returning id`, [id, ...s.values])).length) throw notFound();
+  if (v.modules || v.vertical) { const t = await tenantOf(tx, id).catch(() => null); if (t?.modules.content && !contentAllowed(t.vertical)) throw new HttpError(409, "not_set_up", "Content stays off for clinics, pharmacies and labs until health claims can be checked"); }
   await audit(tx, who, id, "tenant.updated", v);
 });
 

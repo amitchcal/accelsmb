@@ -2,9 +2,10 @@
 import type { ToolId } from "@accelsmb/core";
 import { Bookings } from "./bookings";
 import { Batches, Files, Google, Reports, Support } from "./care";
+import { Content } from "./content";
 import type { Ctx } from "./kit";
 import { Bills, Day, Members } from "./money";
 import { Campaigns, Coupons, Links, Sequences } from "./reach";
 
-const SCREENS: Record<ToolId, (p: { ctx: Ctx }) => React.ReactNode> = { bookings: Bookings, members: Members, bills: Bills, files: Files, batches: Batches, campaigns: Campaigns, coupons: Coupons, sequences: Sequences, links: Links, google: Google, reports: Reports, day: Day, support: Support };
+const SCREENS: Record<ToolId, (p: { ctx: Ctx }) => React.ReactNode> = { bookings: Bookings, members: Members, bills: Bills, files: Files, batches: Batches, campaigns: Campaigns, content: Content, coupons: Coupons, sequences: Sequences, links: Links, google: Google, reports: Reports, day: Day, support: Support };
 export function Tool({ id, ctx }: { id: ToolId; ctx: Ctx }) { const Screen = SCREENS[id]; return <Screen ctx={ctx} />; }

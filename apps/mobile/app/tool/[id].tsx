@@ -5,11 +5,12 @@ import { toolsFor, type ToolId } from "@accelsmb/core";
 import { useSession } from "@/session";
 import { Bookings } from "@/tools/bookings";
 import { Batches, Files, Google, Reports, Support } from "@/tools/care";
+import { Content } from "@/tools/content";
 import { Bills, Day, Members } from "@/tools/money";
 import { Campaigns, Coupons, Links, Sequences } from "@/tools/reach";
 import { s } from "@/ui";
 
-const SCREENS: Record<ToolId, () => ReactNode> = { bookings: Bookings, members: Members, bills: Bills, files: Files, batches: Batches, campaigns: Campaigns, coupons: Coupons, sequences: Sequences, links: Links, google: Google, reports: Reports, day: Day, support: Support };
+const SCREENS: Record<ToolId, () => ReactNode> = { bookings: Bookings, members: Members, bills: Bills, files: Files, batches: Batches, campaigns: Campaigns, content: Content, coupons: Coupons, sequences: Sequences, links: Links, google: Google, reports: Reports, day: Day, support: Support };
 export default function ToolScreen() {
   const { id } = useLocalSearchParams<{ id: string }>(), { me, t } = useSession(), tool = me && toolsFor(me).find((x) => x.id === id);
   if (!tool) return <Text style={[s.bad, { padding: 16 }]}>{t("failed")}</Text>;

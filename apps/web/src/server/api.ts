@@ -1,5 +1,5 @@
 import {
-  agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
+  agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, contentPhotoSchema, contentSchema, decideContentSchema, openContentSchema, postedSchema, updateContentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
   acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
   stockSchema, updateCatalogItemSchema, updateStaffSchema, updateTenantSchema, verifyCodeSchema, type Capability, type Principal,
 } from "@accelsmb/core";
@@ -14,6 +14,7 @@ import * as batches from "./batches";
 import * as bills from "./bills";
 import * as bookings from "./bookings";
 import * as campaigns from "./campaigns";
+import * as content from "./content";
 import * as courier from "./courier";
 import * as email from "./email";
 import * as files from "./files";
@@ -129,6 +130,20 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/campaigns/audience", "broadcast.send", segmentSchema, ({ who, params, body }) => campaigns.countPeople(who, params.tenant!, body)),
   route("POST", "/tenants/:tenant/campaigns/:campaign/decide", "campaigns.approve", decideSchema, ({ who, params, body }) => campaigns.decideCampaign(who, params.tenant!, params.campaign!, body)),
   route("POST", "/tenants/:tenant/campaigns/:campaign/cancel", "broadcast.send", null, ({ who, params }) => campaigns.cancelCampaign(who, params.tenant!, params.campaign!)),
+  // Organic content: whoever may prepare offers prepares it, and only the client approves it.
+  route("GET", "/content", "tenants.manage", null, ({ who }) => content.allContent(who)),
+  route("GET", "/tenants/:tenant/content", "campaigns.approve", null, ({ who, params }) => content.contentView(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/content", "broadcast.send", contentSchema, ({ who, params, body }) => content.addContent(who, params.tenant!, body)),
+  route("POST", "/tenants/:tenant/content/decide", "campaigns.approve", decideContentSchema, ({ who, params, body }) => content.decideContent(who, params.tenant!, body)),
+  route("PATCH", "/tenants/:tenant/content/:piece", "broadcast.send", updateContentSchema, ({ who, params, body }) => content.editContent(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/write", "broadcast.send", null, ({ who, params }) => content.writeContent(who, params.tenant!, params.piece!)),
+  route("GET", "/tenants/:tenant/content/:piece/photo", "campaigns.approve", null, ({ who, params, req }) => content.photoFile(who, params.tenant!, params.piece!, new URL(req.url).searchParams.has("download"))),
+  route("PUT", "/tenants/:tenant/content/:piece/photo", "broadcast.send", contentPhotoSchema, ({ who, params, body }) => content.setPhoto(who, params.tenant!, params.piece!, body)),
+  route("POST", "/tenants/:tenant/content/:piece/photo/remove", "broadcast.send", null, ({ who, params }) => content.setPhoto(who, params.tenant!, params.piece!, null)),
+  route("POST", "/tenants/:tenant/content/:piece/send", "broadcast.send", null, ({ who, params }) => content.sendContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/open", "campaigns.approve", openContentSchema, ({ who, params, body }) => content.openContent(who, params.tenant!, params.piece!, body.version)),
+  route("POST", "/tenants/:tenant/content/:piece/cancel", "broadcast.send", null, ({ who, params }) => content.cancelContent(who, params.tenant!, params.piece!)),
+  route("POST", "/tenants/:tenant/content/:piece/posted", "campaigns.approve", postedSchema, ({ who, params, body }) => content.markPosted(who, params.tenant!, params.piece!, body.url)),
   route("GET", "/tenants/:tenant/requests", "support.use", null, ({ who, params }) => campaigns.listRequests(who, params.tenant!)),
   route("POST", "/tenants/:tenant/requests", "support.use", requestSchema, ({ who, params, body }) => campaigns.createRequest(who, params.tenant!, body)),
   route("PUT", "/tenants/:tenant/requests/:request", "tenants.manage", answerRequestSchema, ({ who, params, body }) => campaigns.answerRequest(who, params.tenant!, params.request!, body)),

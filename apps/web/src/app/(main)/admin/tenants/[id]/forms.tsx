@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { DAYS, LOCALES, LOCALE_NAMES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, VERTICAL_PRESETS, rupeesToPaise, type BusinessProfile, type ModuleFlag, type TenantDetail } from "@accelsmb/core";
+import { DAYS, LOCALES, LOCALE_NAMES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, VERTICAL_PRESETS, contentAllowed, rupeesToPaise, type BusinessProfile, type ModuleFlag, type TenantDetail } from "@accelsmb/core";
 import { Field, Note, Switch, api, useAction } from "@/components/client";
 
-const MODULE_NAMES: Record<ModuleFlag, string> = { website: "Website", chatbot: "AI chatbot", voice: "AI voice", crm: "CRM", reviews: "Reviews", ordering: "Ordering", campaigns: "Campaigns", payments: "Payments" };
+const MODULE_NAMES: Record<ModuleFlag, string> = { website: "Website", chatbot: "AI chatbot", voice: "AI voice", crm: "CRM", reviews: "Reviews", ordering: "Ordering", campaigns: "Campaigns", payments: "Payments", content: "Content calendar", content_social: "Content: social posts", content_google_posts: "Content: Google posts" };
 const DAY_NAMES = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
 export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
@@ -35,7 +35,7 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
         <Field label="Number customers call" hint="Links missed calls to this client.">{(p) => <input {...p} name="voiceNumber" type="tel" defaultValue={t.voiceNumber ?? ""} />}</Field>
       </div>
       <fieldset><legend className="font-semibold">Modules</legend>
-        <div className="mt-1 grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4">{MODULE_FLAGS.map((m) => <div key={m} className="flex items-center justify-between"><span>{MODULE_NAMES[m]}</span><Switch on={modules[m]} label={MODULE_NAMES[m]} onChange={(v) => setModules({ ...modules, [m]: v })} /></div>)}</div>
+        <div className="mt-1 grid sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4">{MODULE_FLAGS.filter((m) => !m.startsWith("content") || contentAllowed(t.vertical)).map((m) => <div key={m} className="flex items-center justify-between"><span>{MODULE_NAMES[m]}</span><Switch on={!!modules[m]} label={MODULE_NAMES[m]} onChange={(v) => setModules({ ...modules, [m]: v })} /></div>)}</div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-4"><button className="btn-main" disabled={busy}>Save settings</button><Note note={note} /></div>
     </form>

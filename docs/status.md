@@ -34,6 +34,10 @@
 | ACQ-05 | Built, partly | Prospect list with stages, CSV in and out, Google Maps lookup | The lookup needs a Google key. Google's terms do not allow saving or exporting its results |
 | DFY-03 | Built | The client approves each offer; the agency cannot approve its own | |
 | DFY-04 | Built | Change request in writing or voice, answered by the agency | The voice note is played, not written down, without an AI key |
+| ORG-03 | Built, on the content branch | Content calendar per client, and one view of what is late or waiting across all clients | Uses three switches of its own until ORG-01 and ORG-02 are joined |
+| ORG-04 | Built, test data only | Drafts from saved details and typed notes; wrong prices, offers and times are stopped; AI use is charged and stops with the budget | AI writing never run with a real Gemini key. Amounts written out in words are not found |
+| ORG-05 | Built | The client opens and approves, one or several, on the website and in the phone app | |
+| ORG-06 | Built | Copy the words, download the photo as JPEG, mark as posted with a link | In the phone app the words can be shared but the photo is downloaded from the website |
 | WEB-04 | Built, test data only | Google connection, hours, posts, drafted review answers that a person sends | Needs Google's approval for Business Profile access. The exact address for updating hours is not confirmed |
 | BOT-04 | Built, test data only | Appointments, queues, tables, home visits, advances, Google Calendar | Calendar never run with a real Google account |
 | BOT-05 | Built, test data only | Shopping lists, prescriptions, test slips and study questions as pictures, checked by a person | AI reading never run with a real key |

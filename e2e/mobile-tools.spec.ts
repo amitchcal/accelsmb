@@ -44,3 +44,12 @@ test("jobs done in the app: booking, bill, stock count, request, customer", asyn
   await page.goto("/tool/support"); await page.getByLabel("Message").fill(`App request ${id}`); await page.getByRole("button", { name: "Send to our team" }).click(); await expect(page.getByText(`App request ${id}`).last()).toBeVisible(); await expect(page.getByLabel("Message")).toHaveValue("");
   await page.goto("/customers"); await page.getByRole("link", { name: /Sample Asha/ }).first().click(); await page.getByRole("switch", { name: "We may call them with the AI" }).click(); await page.getByLabel("What is the call about?").fill("Remind about the visit"); await page.getByRole("button", { name: "Call", exact: true }).click(); await expect(page.getByText("Remind about the visit")).toBeVisible();
 });
+test("content in the app: the owner reads and approves two posts, then marks one as posted", async ({ page }) => {
+  test.skip(test.info().project.name !== "iphone", "One phone is enough");
+  await signIn(page, "011"); await page.goto("/tool/content"); await expect(page.getByText("Sunday biryani")).toBeVisible(); await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  for (const words of ["Our Mutton Biryani is slow-cooked", "Planning a party?"]) { await page.getByRole("button", { name: "Open and read" }).first().click(); await expect(page.getByText(words)).toBeVisible(); }
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/app-content-approve.png`, fullPage: true });
+  await page.getByRole("button", { name: "Approve all you have opened (2)" }).click(); await expect(page.getByText("Nothing is waiting for you.")).toBeVisible(); await expect(page.getByText("Approved, ready to post")).toHaveCount(3);
+  // The first one that can still be opened is the earliest approved post.
+  await page.getByRole("button", { name: "Open and read" }).first().click(); await page.getByRole("button", { name: "I have posted it" }).click(); await expect(page.getByText("Posted", { exact: true })).toBeVisible();
+});

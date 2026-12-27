@@ -48,7 +48,7 @@ export const updateTenantSchema = z.object({
   status: z.enum(TENANT_STATUSES),
   customDomain: domainSchema.nullable(),
   defaultLocale: z.enum(LOCALES),
-  modules: z.record(z.enum(MODULE_FLAGS), z.boolean()),
+  modules: z.partialRecord(z.enum(MODULE_FLAGS), z.boolean()),
   monthlyBudgetPaise: paise,
   retainerPaise: paise,
   whatsappPhoneNumberId: z.string().trim().regex(/^\d{5,25}$/, "This is a number from Meta, not a phone number").nullable(),

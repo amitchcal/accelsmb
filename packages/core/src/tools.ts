@@ -11,6 +11,7 @@ export const TOOLS = [
   { id: "files", label: "files", cap: "crm.use" },
   { id: "batches", label: "batches", cap: "stock.toggle", features: ["batches"] },
   { id: "campaigns", label: "campaigns", cap: "campaigns.approve", module: "campaigns" },
+  { id: "content", label: "content", cap: "campaigns.approve", module: "content" },
   { id: "coupons", label: "coupons", cap: "campaigns.approve" },
   { id: "sequences", label: "sequences", cap: "campaigns.approve" },
   { id: "links", label: "links", cap: "campaigns.approve" },

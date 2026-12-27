@@ -3,6 +3,7 @@ import type { QuotaLevel } from "./metering.ts";
 import type { Capability, Toggles } from "./rbac.ts";
 import type { Zone } from "./geofence.ts";
 import type { Fulfilment, OrderStatus } from "./order-machine.ts";
+import { contentCalls } from "./content.ts";
 import { growthCalls } from "./growth-api.ts";
 import type { Brand, BusinessProfile, ItemAttributes, OrderingSettings } from "./schemas.ts";
 
@@ -153,6 +154,7 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     riderDeliver: (input: { token: string; code?: string; photo?: string }) => call<RiderJob>("POST", "/rider/deliver", input),
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
     ...growthCalls(call),
+    ...contentCalls(call),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),
   };
 }
