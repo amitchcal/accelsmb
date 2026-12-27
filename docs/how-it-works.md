@@ -1,12 +1,14 @@
 # How it works
 
-**Three kinds of people.** The agency runs everything. An owner or staff member runs one business day to day. A manager is an owner's helper whose extra powers the agency switches on one at a time.
+**Four kinds of people, one sign-in.** The agency runs everything. An owner sees the whole business: sales, reports, offers to approve, companies and staff. A manager is an owner's helper whose extra powers are switched on one at a time. The person in the shop sees only the work: orders, chats, bookings, stock and duty. The database itself refuses sales figures and company lists to shop staff.
 
 **One system, many clients.** All clients share the same program and database. Each record carries its client's id, and the database itself refuses to show or change another client's records, even if a screen has a mistake.
 
 **Signing in.** A person enters a mobile number and receives a 6-digit code. A code lasts 5 minutes, works once, and locks after 5 wrong tries. Suspending a client or pausing a person takes effect on their next click.
 
 **Business types.** Choosing "Food chain" or "Clinic" sets which modules start switched on. It is a setting, not separate software.
+
+**Features per client.** Every feature has its own switch on the client's page. What is off disappears from the client's screens, app and website, and the server refuses it. Nothing saved is deleted, so switching it on again brings everything back. An owner sees what else exists and can ask for it with one button.
 
 **Usage budget.** Each client has a monthly budget. The dashboard warns at 80% and turns red at 100%.
 
@@ -59,6 +61,16 @@
 **Lab reports.** The patient opens the report with the last four digits of their number. The link lasts 90 days and locks for an hour after five wrong tries.
 
 **Google.** The system can draft answers to reviews and posts, but a person presses the button that publishes them.
+
+**Audit before sign-up.** For a business that is not yet a client, the agency writes down what it sees and what the owner says, and the program checks the website. The report shows today on one side and where the business can go on the other. It opens by a private link for 60 days. Anything nobody checked is left out of the score. When the business signs up, its figures become the "before" figures.
+
+**Before and now.** The owner's figures from before the start stand beside each month since. Targets are shown as targets.
+
+**Being found nearby.** A list shows what helps Google, maps and AI assistants find the business, what is missing, and who has to fix it. The program cannot see what Google or an AI assistant answers to other people, so a person looks and writes it down. Visits are counted by where they came from, without anything about the visitor.
+
+**Companies.** The finder lists offices, schools, hospitals and others near the shop from OpenStreetMap, and looks for a general address such as info@ on their own websites. A named person's address is left alone.
+
+**Letters to companies.** They leave from the client's own mailbox, best on a separate domain. A new mailbox is first warmed up for at least 14 days by a service of the client's choice; the program keeps the dates and holds real letters back until a person says it is finished. Then it sends up to 10 a day, five more each week, never above 30, on working days from 10 am to 6 pm. Letters stop on a reply, on the stop link and when one comes back, and everything pauses when more than three of the last fifty come back.
 
 **Reports.** A weekly report is written on Monday and a monthly one after each month. Commission saved compares direct sales with what a delivery app would have charged, using the percentage set for the client.
 

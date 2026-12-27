@@ -5,7 +5,7 @@
 | ADM-01 | Built, partly live | Create and suspend clients, business type, modules, saved domain | Pointing a domain through Cloudflare. The program is ready for it (`CUSTOM_DOMAINS`), untested with a real domain |
 | ADM-02 | Built | Profile, hours, catalog, prices, staff and roles, read by the website, chatbot and voice instructions | |
 | DFY-01 | Built | Health per client: WhatsApp state, events, budget, leads; client switcher | Live figures need live accounts |
-| DFY-02 | Built | Three roles, four manager switches, enforced in the server; client separation enforced in the database | |
+| DFY-02 | Built | Four roles (agency, owner, manager, shop staff), four manager switches, enforced in the server; client separation enforced in the database | |
 | PLT-01 | Built, partly checked | Responsive website, installable web app, Android and iPhone app, browser alerts with a test button | Alert delivery is untested; alerts in the phone app while it is closed |
 | PLT-02 | Built, partly | Owner screens in English, Hindi, Bengali and Hinglish | Agency screens and client legal pages are English only; a native speaker should review the wording |
 | WEB-01 | Built | Website per client, small WebP photos, Call/WhatsApp/Chat bar, privacy and terms pages | Speed on a real 4G phone not measured; a lawyer should read the legal pages |
@@ -29,7 +29,7 @@
 | FC-07 | Built, test data only | Rider page by link without a login, live map, 4-digit code or photo, cash to collect. Another delivery company by name and tracking link | Not tried on a real ride; a phone shares its position only while the page is open. Borzo is built for prepaid orders but never run with a real account |
 | ACQ-01 | Built, test data only | Enquiries from the website form, Meta Lead Ads, Instagram messages and portal emails join one list and get an instant reply | Never run with a Meta account or a real portal email. A portal enquiry is not taken as permission to message |
 | ACQ-02 | Built, test data only | Offers by group, saved WhatsApp texts, STOP, one nudge per person in about 20 hours, 9 am to 9 pm only | Meta must approve the message texts |
-| ACQ-03 | Built, changed on purpose | Message series by WhatsApp and email for people with recorded permission, with an unsubscribe link | No first messages to strangers: WhatsApp and Resend forbid them. Email steps are set up on the website only |
+| ACQ-03 | Built, changed on purpose | Message series by WhatsApp and email for people with recorded permission, with an unsubscribe link | No first messages to private persons: WhatsApp and Resend forbid them. Organisations are written to through COR-04. Email steps are set up on the website only |
 | ACQ-04 | Built | Tagged links, printable QR codes, WhatsApp links that carry their source | |
 | ACQ-05 | Built, partly | Prospect list with stages, CSV in and out, Google Maps lookup | The lookup needs a Google key. Google's terms do not allow saving or exporting its results |
 | DFY-03 | Built | The client approves each offer; the agency cannot approve its own | |
@@ -50,9 +50,23 @@
 | FC-10 | Built, test data only | Till sales through one address, apology code, complaint raised after 4 hours | Petpooja and Posist need a small connector and their approval |
 | FC-11 | Built | Outlets side by side, direct sales against delivery apps | |
 | FC-12 | Built, test data only | "Where is my order?" by WhatsApp and phone, only for the number that ordered | Never run with a real call |
+| OWN-01 | Built | Owner's home with sales, comparison and what waits; owners manage managers and shop staff; a business always keeps one owner | |
+| OWN-02 | Built | Shop view without sales figures, enforced in the server and the database | |
+| OWN-03 | Built | 40 switches per client with a usual set per kind of business, a history, and a request button for owners | |
+| GET-01 | Built | List of what helps Google, maps and AI assistants, with who has to do it | |
+| GET-02 | Built, changed on purpose | A person notes what Google or an AI assistant showed | The program does not search by itself |
+| GET-03 | Built | Visits, enquiries, customers and sales by source, nothing about the visitor | Many apps and browsers do not say where a visitor came from |
+| GET-04 | Built | Figures from before beside each month since, targets shown as targets | |
+| GET-05 | Built, partly checked | Audit of a business before sign-up, private report in four languages, figures carried over | The website check was tested with made-up pages, not with a real business's site |
+| COR-01 | Built | List of organisations, notes, stages, follow-up dates, spreadsheet import on the website | |
+| COR-02 | Built, test data only | Finder by kind and distance from OpenStreetMap; general addresses only | Never run against the real map service or real websites |
+| COR-03 | Built, test data only | Separate mailbox, 14-day warm-up rule | The warming itself needs an outside service. Never connected to a real mailbox |
+| COR-04 | Built, test data only | Up to three letters, 10 to 30 a day, after the client's yes | No real email has been sent. A lawyer should confirm the rules for business addresses |
+| COR-05 | Built, test data only | Stops on answer, stop link and returned letters; pauses when many come back | Reading answers from a real mailbox is untested |
+| COR-06 | Built | Estimate requests and sales counted for the organisation | |
 | Business types | Built, test data only | Sweet shop, gym, salon, restaurant, clinic, coaching, lab, grocer and chemist settings and their own tools | |
 
-All stories in the blueprint are now built, except the parts named in the last column.
+All stories in the blueprint are now built, except the parts named in the last column. The OWN, GET and COR stories were asked for on 27 December 2026 and are described in `docs/stories-owners-and-reach.md`.
 
 ## Not checked by anyone yet
 A real Android phone or iPhone, Safari, a hosted database, any live outside account, alerts reaching a phone, 4G speed, a real delivery ride, the Hindi, Bengali and Hinglish wording, and the legal pages.

@@ -20,7 +20,7 @@ export interface StaffMember { id: string; name: string; phone: string; role: Ro
 /** `business` is there only for people who may see how the business is doing. */
 export interface AppHome {
   tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; bookingsToday: number; onDuty: boolean | null;
-  business: { today: BriefData; month: Required<Figures>; lastMonth: Required<Figures>; before: Figures; offersToApprove: number; followUpsDue: number; unpaidBills: number; unpaidPaise: number; atWork: number; brief: { day: string; data: BriefData } | null } | null;
+  business: { today: BriefData; month: Required<Figures>; lastMonth: Figures; before: Figures; offersToApprove: number; followUpsDue: number; unpaidBills: number; unpaidPaise: number; atWork: number; brief: { day: string; data: BriefData } | null } | null;
 }
 
 export type MessageStatus = "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "test";

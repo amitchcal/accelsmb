@@ -30,6 +30,7 @@ Sign in with a sample number:
 | 60000 00011 | Owner, Demo Biryani House |
 | 60000 00012 | Manager, Demo Biryani House |
 | 60000 00013 | Branch staff, Salt Lake outlet only |
+| 60000 00015 | Shop staff, Demo Biryani House. Every other sample has one too: the owner's number with 5 as the last digit |
 | 60000 00021 | Owner, Demo Glow Salon |
 | 60000 00031 | Owner, Demo Mishti Bhandar |
 | 60000 00041 | Owner, Demo Courtyard Kitchen |

@@ -23,7 +23,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
       {good.length > 0 && <section><h2 className="text-xl font-bold">{t("auditGood")}</h2><ul className="mt-2 grid gap-1">{good.map((p) => <li key={p.id}><span aria-hidden className="mr-2 font-bold text-brand">✓</span>{t(`au_${p.id}`)}</li>)}</ul></section>}
       {unknown.length > 0 && <section><h2 className="font-bold text-muted">{t("auditUnknown")}</h2><p className="text-muted">{unknown.map((p) => t(`au_${p.id}`)).join(". ")}.</p></section>}
       <section className="panel border-brand p-5"><h2 className="text-xl font-bold">{t("nextStep")}</h2><p className="mt-1 whitespace-pre-line">{a.note || t("talkToUs")}</p>{r.agency.supportPhone && <p className="mt-2 font-bold"><a href={`tel:${r.agency.supportPhone}`}>{r.agency.supportPhone}</a></p>}</section>
-      <footer className="text-sm text-muted"><p>{t("auditTargets")}</p><p>{t("auditBasis")} {new Date(r.audit.createdAt).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}</p></footer>
+      <footer className="text-sm text-muted"><p>{t("auditTargets")}</p><p>{t(r.audit.siteScore === null ? "auditTold" : "auditBasis")} {new Date(r.audit.createdAt).toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" })}</p></footer>
     </main>
   );
 }

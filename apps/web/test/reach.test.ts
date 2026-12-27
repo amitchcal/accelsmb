@@ -119,6 +119,12 @@ describe("before and after (GET-04)", () => {
     expect(v.months.find((m) => !m.complete)!.figures.enquiries).toBe(enquiries);
     await refused(call("PUT", `/tenants/${t}/baseline`, OWNER, { figures: { enquiries: -1 } }), 400);
   });
+  it("compares only with a whole month, never with one from before the business joined", async () => {
+    const last = async () => (await ok<AppHome>(call("GET", "/home", SWEETS))).business!.lastMonth, full = async () => (await ok<GrowthView>(call("GET", `/tenants/${sweets}/before-after`, SWEETS))).months.filter((m) => m.complete).length;
+    expect(await last()).toEqual({}); expect(await full()).toBe(0);
+    await sql("update tenants set created_at = created_at - interval '70 days' where id = $1", [sweets]);
+    expect(await last()).toHaveProperty("orders"); expect(await full()).toBeGreaterThan(0);
+  });
 });
 
 describe("an audit before a business signs up (GET-05)", () => {

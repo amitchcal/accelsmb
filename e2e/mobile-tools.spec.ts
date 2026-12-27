@@ -10,7 +10,7 @@ async function signIn(page: Page, end: string) {
   const phone = `+916000000${end}`;
   await page.goto("/"); await page.getByLabel("Mobile number").fill(phone.slice(3)); await page.getByRole("button", { name: "Send code" }).click(); await page.getByLabel("6-digit code").waitFor();
   await page.getByLabel("6-digit code").fill([...readFileSync(`e2e-server-${slot}.log`, "utf8").matchAll(new RegExp(`code for \\${phone}: (\\d{6})`, "g"))].at(-1)![1]!);
-  await page.getByRole("button", { name: "Verify and continue" }).click(); await expect(page.getByText("New leads today")).toBeVisible();
+  await page.getByRole("button", { name: "Verify and continue" }).click(); await expect(page.getByText(/^(Waiting for you|Your work now)$/)).toBeVisible();
 }
 for (const [kind, end] of Object.entries(OWNERS)) test(`every app tool opens: ${kind}`, async ({ page }) => {
   test.skip(test.info().project.name !== "android", "One phone is enough");
@@ -43,4 +43,11 @@ test("jobs done in the app: booking, bill, stock count, request, customer", asyn
   await page.getByRole("button", { name: "Money received by" }).first().click(); await page.getByRole("button", { name: "Cash", exact: true }).click(); await expect(page.getByText("Paid, Cash").first()).toBeVisible();
   await page.goto("/tool/support"); await page.getByLabel("Message").fill(`App request ${id}`); await page.getByRole("button", { name: "Send to our team" }).click(); await expect(page.getByText(`App request ${id}`).last()).toBeVisible(); await expect(page.getByLabel("Message")).toHaveValue("");
   await page.goto("/customers"); await page.getByRole("link", { name: /Sample Asha/ }).first().click(); await page.getByRole("switch", { name: "We may call them with the AI" }).click(); await page.getByLabel("What is the call about?").fill("Remind about the visit"); await page.getByRole("button", { name: "Call", exact: true }).click(); await expect(page.getByText("Remind about the visit")).toBeVisible();
+});
+test("two homes in the app, and a company added on the phone (OWN-01, COR-01)", async ({ page }) => {
+  test.skip(test.info().project.name !== "iphone", "One phone is enough");
+  const name = `App Company ${String(Date.now()).slice(-6)}`;
+  await signIn(page, "015"); await expect(page.getByText("Your work now")).toBeVisible(); await expect(page.getByText("₹")).toHaveCount(0); await page.goto("/tool/corporate"); await expect(page.getByText("Companies, letters")).toHaveCount(0); await expect(page.getByRole("button", { name: "Add organisation" })).toHaveCount(0);
+  await page.goto("/"); await page.getByRole("tab", { name: /Settings/ }).click(); await page.getByRole("button", { name: "Sign out" }).click(); await expect(page.getByLabel("Mobile number")).toBeVisible(); await signIn(page, "031"); await expect(page.getByText("Before you started").first()).toBeVisible();
+  await page.goto("/tool/corporate"); await page.getByRole("button", { name: /^Add/ }).first().click(); await page.getByLabel("Name", { exact: true }).fill(name); await page.getByRole("button", { name: /^Add/ }).last().click(); await expect(page.getByText(name, { exact: true })).toBeVisible();
 });

@@ -15,7 +15,7 @@ async function signIn(page: Page, phone: string) {
 test("owner signs in, changes stock, switches language and signs out", async ({ page }) => {
   test.skip(test.info().project.name === "desktop", "Phone sizes only");
   await signIn(page, "+916000000031");
-  await expect(page.getByText("New leads today")).toBeVisible();
+  await expect(page.getByText(/^(Waiting for you|Your work now)$/)).toBeVisible();
   await page.screenshot({ path: `e2e-shots/${test.info().project.name}-native-home.png` });
   await page.getByRole("tab", { name: /Stock/ }).click();
   const sw = page.getByRole("switch", { name: /^Sandesh Box/ });
@@ -72,7 +72,7 @@ test("an order rings in the app, is accepted, prepared and given to a rider", as
   await openAllDay(browser);
   const html = await (await page.request.get(`${site}/demo-biryani`)).text(), id = /siteId\\?":\\?"([0-9a-f-]{36})/.exec(html)![1]!;
   await signIn(page, "+916000000011");
-  await expect(page.getByText("New leads today")).toBeVisible();
+  await expect(page.getByText(/^(Waiting for you|Your work now)$/)).toBeVisible();
   // A customer orders and pays (practice payment) while the app is open.
   const item = ((await (await page.request.get(`/api/v1/tenants/${id}/catalog`, { headers: { authorization: `Bearer ${await page.evaluate(() => sessionStorage.getItem("accelsmb.token"))}` } })).json()) as { id: string; name: string }[]).find((i) => i.name === "Mutton Biryani")!;
   const phone = { android: "9830000091", iphone: "9830000092" }[project]!, name = `App order ${project} ${test.info().repeatEachIndex}`;

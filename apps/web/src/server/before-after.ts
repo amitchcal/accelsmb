@@ -29,7 +29,7 @@ export async function growthView(who: Principal, id: string): Promise<GrowthView
     const [t] = await tx.query<{ started: string; figures: Figures | null; targets: Figures | null }>(`select ${IST("t.created_at")}::text as started, b.figures, b.targets from tenants t left join baselines b on b.tenant_id = t.id where t.id = $1`, [id]);
     if (!t) throw notFound();
     const months: GrowthView["months"] = [];
-    for (const m of monthsBack(6)) if (m.to >= t.started) months.push({ month: m.month, complete: m.complete, figures: await figuresFor(tx, id, m.from, m.to) });
+    for (const m of monthsBack(6)) if (m.to >= t.started) months.push({ month: m.month, complete: m.complete && m.from >= t.started, figures: await figuresFor(tx, id, m.from, m.to) });
     const seen = await tx.query<{ medium: GrowthView["sources"][number]["medium"]; n: number }>("select medium, sum(visits)::int as n from site_visits where tenant_id = $1 and day > $2::date - 30 group by 1", [id, istDay()]);
     const [f] = await tx.query<{ enquiries: number; customers: number; repeat: number }>(
       `with buys as (select lead_id, count(*) as n from (select lead_id from orders where tenant_id = $1 and status = 'DELIVERED' and lead_id is not null and created_at > now() - interval '30 days' union all select lead_id from bills where tenant_id = $1 and kind = 'invoice' and status = 'paid' and lead_id is not null and paid_at > now() - interval '30 days') b group by 1),

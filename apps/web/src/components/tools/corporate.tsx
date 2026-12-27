@@ -23,8 +23,8 @@ function List({ ctx }: { ctx: Ctx }) {
   return (
     <Page title={t("sw_corporate")} note={note} loading={!data} t={t} action={<div className="flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => setOpen(open === "add" ? null : "add")}>{t("addOrganisation")}</button><button type="button" className="btn-quiet" onClick={() => setOpen(open === "import" ? null : "import")}>{t("importList")}</button></div>}>{data && <>
       <p className="text-muted">{t("organisationsHelp")}</p>{told && <p role="status" className="font-semibold">{told}</p>}
-      {open === "add" && <FormBox t={t} busy={busy} submit={t("addOrganisation")} close={() => setOpen(null)} onSubmit={async (f) => { if (await run(() => api.addOrganisation(ctx.tenantId, fields(f)))) { setOpen(null); await reload(); } }}><OrgFields t={t} /></FormBox>}
-      {open === "import" && <FormBox t={t} busy={busy} submit={t("importList")} close={() => setOpen(null)} onSubmit={async (f) => { const file = f.get("file") as File; setTold(""); if (await run(async () => { const r = await api.importOrganisations(ctx.tenantId, await file.text()); setTold(`${r.added} ${t("wereAdded")}, ${r.skipped} ${t("wereSkipped")}`); })) { setOpen(null); await reload(); } }}><div className="sm:col-span-2"><Field label={t("importList")} hint={t("importHelp")}>{(p) => <input {...p} type="file" name="file" accept=".csv,text/csv" required />}</Field></div></FormBox>}
+      {open === "add" && <FormBox t={t} busy={busy} submit={t("addOrganisation")} close={() => setOpen(null)} onSubmit={async (f) => { if (await run(() => api.addOrganisation(ctx.tenantId, fields(f)))) { setOpen(null); } }}><OrgFields t={t} /></FormBox>}
+      {open === "import" && <FormBox t={t} busy={busy} submit={t("importList")} close={() => setOpen(null)} onSubmit={async (f) => { const file = f.get("file") as File; setTold(""); if (await run(async () => { const r = await api.importOrganisations(ctx.tenantId, await file.text()); setTold(`${r.added} ${t("wereAdded")}, ${r.skipped} ${t("wereSkipped")}`); })) { setOpen(null); } }}><div className="sm:col-span-2"><Field label={t("importList")} hint={t("importHelp")}>{(p) => <input {...p} type="file" name="file" accept=".csv,text/csv" required />}</Field></div></FormBox>}
       {data.length > 8 && <Field label={t("searchItems")}>{(p) => <input {...p} type="search" value={q} onChange={(e) => setQ(e.target.value)} />}</Field>}
       {!data.length ? <Empty>{t("noOrganisations")}</Empty> : <ul className="grid gap-3">{shown.map((o) => <li key={o.id}><button type="button" className="panel grid w-full gap-1 p-4 text-left hover:border-brand" onClick={() => setOne(o.id)}>
         <span className="flex flex-wrap items-center justify-between gap-2"><strong className="text-lg">{o.name}</strong><span className="flex flex-wrap gap-2">{o.doNotContact ? <Tag tone="bad">{t("doNotContact")}</Tag> : o.nextOn && o.nextOn <= today && !["won", "lost"].includes(o.stage) && <Tag tone="wait">{t("dueNow")}</Tag>}<Tag tone={o.stage === "won" ? "good" : "plain"}>{t(`os_${o.stage}`)}</Tag></span></span>
@@ -38,8 +38,8 @@ const OrgFields = ({ t, o }: { t: T; o?: Organisation }) => (<><Text name="name"
   <Text name="area" label={t("areaName")} value={o?.area} required={false} maxLength={120} /><Text name="headcount" label={t("headcount")} type="number" min={1} value={o?.headcount ?? ""} required={false} /><div className="sm:col-span-2"><Area name="notes" label={t("notes")} value={o?.notes} required={false} maxLength={4000} /></div></>);
 
 function One({ ctx, id, back }: { ctx: Ctx; id: string; back: () => void }) {
-  const { t, data: o, note, busy, run, reload } = useTool<OrganisationDetail>(ctx, () => api.organisation(ctx.tenantId, id), [ctx.tenantId, id]), [edit, setEdit] = useState(false);
-  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); if (ok) await reload(); return ok; };
+  const { t, data: o, note, busy, run } = useTool<OrganisationDetail>(ctx, () => api.organisation(ctx.tenantId, id), [ctx.tenantId, id]), [edit, setEdit] = useState(false);
+  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); return ok; };
   const help = (kind: "call" | "visit") => { const l = letter(kind, ctx.locale, ctx.features); return { title: t(kind === "call" ? "helpCall" : "helpVisit"), body: fillLetter(l.body, { organisation: o!.name, contact: o!.contact, business: "{{business}}", link: "{{link}}", phone: "{{phone}}" }).replace(/\{\{(\w+)\}\}/g, "[$1]") }; };
   return (
     <Page title={o?.name ?? ""} note={note} loading={!o} t={t} action={<button type="button" className="btn-quiet" onClick={back}>{t("back")}</button>}>{o && <>
@@ -77,8 +77,8 @@ function Find({ ctx }: { ctx: Ctx }) {
 }
 
 function Letters({ ctx }: { ctx: Ctx }) {
-  const { t, data, note, busy, run, reload } = useTool<OutreachView>(ctx, () => api.outreach(ctx.tenantId), [ctx.tenantId]), [edit, setEdit] = useState<OutreachCampaign | "new" | null>(null);
-  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); if (ok) await reload(); return ok; }, owner = !ctx.agency && ctx.caps.includes("campaigns.approve");
+  const { t, data, note, busy, run } = useTool<OutreachView>(ctx, () => api.outreach(ctx.tenantId), [ctx.tenantId]), [edit, setEdit] = useState<OutreachCampaign | "new" | null>(null);
+  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); return ok; }, owner = !ctx.agency && ctx.caps.includes("campaigns.approve");
   return (
     <Page title={t("tabLetters")} note={note} loading={!data} t={t} action={<button type="button" className="btn-main" onClick={() => setEdit("new")}>{t("newLetters")}</button>}>{data && <><p className="text-muted">{t("lettersHelp")}</p>{data.practice && <p className="font-semibold">{t("practiceMail")}</p>}
       {data.mailbox && <p>{t("sentToday")}: <strong className="tabular-nums">{data.today.sent} / {data.today.limit}</strong></p>}
@@ -111,8 +111,8 @@ function LetterForm({ ctx, old, busy, close, save }: { ctx: Ctx; old: OutreachCa
 }
 
 function Mailbox({ ctx }: { ctx: Ctx }) {
-  const { t, data, note, busy, run, reload } = useTool<OutreachView>(ctx, () => api.outreach(ctx.tenantId), [ctx.tenantId]), owner = ctx.caps.includes("campaigns.approve"), m = data?.mailbox;
-  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); if (ok) await reload(); return ok; }, today = istDay();
+  const { t, data, note, busy, run } = useTool<OutreachView>(ctx, () => api.outreach(ctx.tenantId), [ctx.tenantId]), owner = ctx.caps.includes("campaigns.approve"), m = data?.mailbox;
+  const act = async (work: () => Promise<unknown>) => { const ok = await run(work); return ok; }, today = istDay();
   return (
     <Page title={t("tabMailbox")} note={note} loading={!data} t={t}>{data && <><p className="text-muted">{t("mailboxHelp")}</p>
       {m?.problem && <p className="panel border-bad bg-bad-tint p-4 font-semibold text-bad">{t("why_mailbox")}</p>}{m?.sameDomain && <p className="panel border-gold bg-gold-tint p-4 text-gold-ink">{t("sameDomain")}</p>}{m?.domain.spf === false && <p className="panel border-bad bg-bad-tint p-4 text-bad">{t("noSpf")}</p>}{m?.domain.dmarc === false && <p className="panel border-gold bg-gold-tint p-4 text-gold-ink">{t("noDmarc")}</p>}

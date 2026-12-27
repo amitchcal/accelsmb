@@ -54,15 +54,16 @@ export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => 
   // Sales and results are read only for people who may see them, so they never reach a shop phone at all.
   if (!can(who, "reports.view")) return { ...r!, business: null };
   const { briefData } = await import("./jobs"), { figuresFor, monthsBack } = await import("./before-after");
-  const [m, last] = monthsBack(2), [b] = await tx.query<{ before: Figures | null; offers: number; due: number; bills: number; owed: string; work: number; brief: { day: string; data: BriefData } | null }>(
-    `select (select figures from baselines where tenant_id = $1) as before,
+  const [m, last] = monthsBack(2), [b] = await tx.query<{ before: Figures | null; started: string; offers: number; due: number; bills: number; owed: string; work: number; brief: { day: string; data: BriefData } | null }>(
+    `select (select figures from baselines where tenant_id = $1) as before, (select (created_at at time zone 'Asia/Kolkata')::date::text from tenants where id = $1) as started,
       (select count(*)::int from campaigns where tenant_id = $1 and status = 'waiting') as offers,
       (select count(*)::int from organisations where tenant_id = $1 and next_on <= ${today} and not do_not_contact and stage not in ('won','lost')) as due,
       (select count(*)::int from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as bills,
       (select coalesce(sum(total_paise), 0) from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as owed,
       (select count(*)::int from shifts where tenant_id = $1 and ended_at is null) as work,
       (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = $1 order by day desc limit 1) as brief`, [who.tenantId]);
-  return { ...r!, business: { today: await briefData(tx, who.tenantId), month: await figuresFor(tx, who.tenantId, m!.from, m!.to), lastMonth: await figuresFor(tx, who.tenantId, last!.from, last!.to), before: b!.before ?? {}, offersToApprove: b!.offers, followUpsDue: b!.due, unpaidBills: b!.bills, unpaidPaise: Number(b!.owed), atWork: b!.work, brief: b!.brief } };
+  // A month that had already begun when the business joined is not a fair comparison, so it is left out.
+  return { ...r!, business: { today: await briefData(tx, who.tenantId), month: await figuresFor(tx, who.tenantId, m!.from, m!.to), lastMonth: last!.from >= b!.started ? await figuresFor(tx, who.tenantId, last!.from, last!.to) : {}, before: b!.before ?? {}, offersToApprove: b!.offers, followUpsDue: b!.due, unpaidBills: b!.bills, unpaidPaise: Number(b!.owed), atWork: b!.work, brief: b!.brief } };
 });
 
 export const health = (who: Principal): Promise<TenantHealth[]> => as(who, async (tx) => {

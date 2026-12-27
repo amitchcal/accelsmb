@@ -25,5 +25,8 @@ Source of truth: `docs/blueprint.pdf`. Ignore Longwave wherever it appears; Goog
 - Outlet-owned tables also need the outlet policy (`app_node()`), so branch staff see only their outlet. Client payment keys are stored only through `secrets.ts`.
 - `practice` payments must stay impossible on a live site.
 - Bookings, bills, offers and the other extra tools are listed once in `toolsFor`; website and app both draw from it.
-- Offers need the client's approval and the customer's recorded permission; never add a way around either. No first messages to strangers.
+- Offers need the client's approval and the customer's recorded permission; never add a way around either. No first messages to private persons, and none by WhatsApp. The one exception is `outreach.ts`: emails to organisations from the client's own warmed-up mailbox, after the client's yes, with a daily limit and a stop link. Never through Resend.
+- Roles: `owner` sees the whole business, `operator` is the person in the shop and sees no sales figures. New figures belong in tables or screens closed to `operator`.
+- Features are switched per client: add one to `switches.ts`, give it texts in `i18n-switches.ts`, and list its addresses in `server/switches.ts`, which refuses them when it is off.
+- Pages of other websites are opened only through `safe-fetch.ts`. Figures "before" and targets are shown as what they are, never as a promise.
 - No secrets in the repository or in chat.
