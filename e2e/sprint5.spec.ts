@@ -11,6 +11,7 @@ test("one sign-in, two homes (OWN-01)", async ({ page }) => {
   const bad = watch(page);
   await signIn(page, OWNER); await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible(); await expect(page.getByText("₹").first()).toBeVisible(); await expect(page.getByText("Before you started").first()).toBeVisible(); await noSidewaysScroll(page);
+  await page.goto("/app/team"); const row = (n: string) => page.getByRole("listitem").filter({ hasText: n }); await expect(row("Sample Owner One").getByText(/Owner$/)).toBeVisible(); await expect(row("Sample Owner One").getByRole("combobox")).toHaveCount(0); await expect(row("Sample Owner One").getByRole("switch")).toHaveCount(0); await expect(row("Sample Shop Staff").getByLabel("What they may see")).toHaveValue("operator");
   await page.context().clearCookies(); await signIn(page, SHOP); await page.goto("/app");
   await expect(page.getByRole("heading", { name: "Your work now" })).toBeVisible(); await expect(page.getByText("₹")).toHaveCount(0); await noSidewaysScroll(page);
   for (const p of ["growth", "corporate", "reports", "features", "team"]) { const r = await page.goto(`/app/${p}`); expect(r!.status() === 404 || !page.url().endsWith(`/${p}`), p).toBe(true); }
