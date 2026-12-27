@@ -12,3 +12,5 @@ export * from "./growth.ts";
 export * from "./growth-api.ts";
 export * from "./tools.ts";
 export * from "./content.ts";
+export * from "./health-claims.ts";
+export * from "./topics.ts";

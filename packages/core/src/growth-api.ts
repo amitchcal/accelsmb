@@ -41,7 +41,7 @@ export interface CustomerFile { id: string; kind: FileKind; mime: string; readin
 export interface GoogleReview { id: string; author: string; rating: number; comment: string; reviewedAt: string; reply: string; status: "new" | "drafted" | "queued" | "posted" | "test" | "failed"; error: string | null }
 export interface GooglePost { id: string; summary: string; linkTarget: "site" | "order" | "book"; status: "draft" | "queued" | "posted" | "test" | "failed" | "cancelled"; error: string | null; createdAt: string }
 /** `ready` means the agency has set up its Google app; `connected` means this client has agreed. */
-export interface GoogleView { ready: boolean; connected: boolean; place: string | null; error: string | null; lastSyncAt: string | null; reviews: GoogleReview[]; posts: GooglePost[] }
+export interface GoogleView { ready: boolean; connected: boolean; place: string | null; error: string | null; lastSyncAt: string | null; reviews: GoogleReview[]; posts: GooglePost[]; /** Posts are planned and approved in the content calendar instead of here (ORG-12). */ inCalendar: boolean }
 export interface Connection { provider: string; externalId: string | null; status: string; error: string | null; lastSyncAt: string | null }
 
 /** `traced` is false for a post without a tagged link: nobody can tell what it brought. */

@@ -48,7 +48,17 @@
 
 **Offers.** The agency prepares an offer and the client approves it. It goes only to people who agreed, never after STOP, between 9 am and 9 pm, and one person gets at most one nudge in about 20 hours.
 
-**Content.** The agency plans and writes posts; the client opens each one and approves it. An approval belongs to the exact words, photo, place and day that were read: a change sends the post back for approval, and the database refuses an approved or posted state without one. Every price, offer, code and time written in figures is compared with what the business has saved, before the client sees it and again when they approve. An amount written out in words is left for the client to notice. The app does not post: a person copies the words, downloads the photo and marks it as posted. Clinics, pharmacies and labs cannot have this yet, because health claims are not checked.
+**Content.** The agency plans and writes posts; the client opens each one and approves it. An approval belongs to the exact words, photo, place and day that were read: a change sends the post back for approval, and the database refuses an approved or posted state without one. Every price, offer, code and time written in figures is compared with what the business has saved, before the client sees it and again when they approve. An amount written out in words is left for the client to notice. Where no account is connected, a person copies the words, downloads the photo and marks it as posted. Clinics, pharmacies and labs cannot have this yet: their check exists (`health-claims.ts`), but stays off until `HEALTH_RULES.confirmedOn` holds the day a lawyer confirmed the list.
+
+**Posting by the app.** Only an approved piece can be sent (`posting.ts`), and the database holds it in `sending` so that two attempts cannot both post it. A failure keeps its reason and the piece can still be posted by hand. A send that was cut off is marked for a person to check, never repeated by itself. Automatic posting is off for each client until switched on in the content settings; it goes from 10 am on the planned day or the day after. Without a connected account the screen only practises and says so. Stories are always posted by hand.
+
+**Languages and places.** Each place and language of one idea is its own piece with its own words and approval, tied together by `idea_id`. A Hindi or Bengali piece cannot go to the client until a named person has read it, and changing the words ends that check. Language versions of a page name each other for search engines.
+
+**Google in the calendar.** While the client has the Google posts switch, the weekly draft is written into the calendar and the older Google screen no longer posts.
+
+**Search figures.** `search.ts` reads Google Search once a day, read only, and keeps every day in `search_results`. On a developer's computer without a connection it shows practice figures, marked as made up.
+
+**Topics.** `topics.ts` counts how many different people asked about a subject in 90 days. Fewer than three people is not shown, and no message, name or number leaves the server.
 
 **Pages on the website.** Articles and area pages are pieces of the same calendar and need the same approval. Publishing copies the approved version into `content_items.live`; visitors see only that copy, so a later change waits for approval while the old page stays up. The database refuses a live copy without an approval. A price is kept as `[price: Item name]` and filled in when the page is drawn. An area page appears only while an outlet really serves the place (`servesArea`), needs three facts no other area page uses, and is stopped when more than half of its runs of four words are also on another area page.
 

@@ -1,7 +1,7 @@
 import { CalendarDays, MapPin, MessageCircle, Phone, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { DAYS, clock, customerText, dayName, formatPaise, isOpen, type CustomerKey } from "@accelsmb/core";
-import { findSite, needSite, pageMeta, picture, pictureKinds, siteParts, structuredData } from "@/server/storefront";
+import { findSite, needSite, pageMeta, picture, pictureKinds, oncePerPage, siteParts, structuredData } from "@/server/storefront";
 import { PageLinks } from "./content-parts";
 import { Dock } from "./dock";
 import { SiteFooter } from "./footer";
@@ -20,7 +20,7 @@ export default async function SiteHome({ params }: Props) {
   const wa = p.whatsapp && `https://wa.me/${p.whatsapp.slice(1)}`, open = isOpen(p.hours);
   const hero = s.media.find((m) => m.kind === "hero"), photos = s.media.filter((m) => m.kind === "gallery");
   const groups = [...Map.groupBy(s.items, (i) => i.category)];
-  const { articles, areas, canBook, estimates } = await siteParts(s);
+  const { articles: allArticles, areas: allAreas, canBook, estimates } = await siteParts(s), articles = oncePerPage(s, allArticles), areas = oncePerPage(s, allAreas);
   const ways = ([["send", "sendPicture", pictureKinds(s).length > 0], ["estimate", "askEstimate", estimates], ["club", "club", true]] as const).filter(([, , on]) => on);
   const heading = "sign-type mb-5 text-4xl sm:text-5xl";
   const jump = [["offer", groups.length > 0], ["about", !!p.about], ["questions", s.faqs.length > 0], ["articles", articles.length > 0], ["areasServed", areas.length > 0], ["visit", true]] as const;

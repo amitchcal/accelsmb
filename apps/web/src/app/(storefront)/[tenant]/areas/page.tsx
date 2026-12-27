@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { customerText } from "@accelsmb/core";
-import { findSite, needSite, pageMeta, siteParts } from "@/server/storefront";
+import { findSite, needSite, pageMeta, oncePerPage, siteParts } from "@/server/storefront";
 import { PageLinks } from "../content-parts";
 import { PlainPage } from "../plain";
 type Props = { params: Promise<{ tenant: string }> };
@@ -8,5 +8,5 @@ export async function generateMetadata({ params }: Props) { const f = await find
 export default async function AreaList({ params }: Props) {
   const { site: s, base } = await needSite(params), { areas } = await siteParts(s);
   if (!areas.length) notFound();
-  return <PlainPage site={s} base={base} title={customerText(s.locale, "areasServed")}><PageLinks pages={areas} base={base} /></PlainPage>;
+  return <PlainPage site={s} base={base} title={customerText(s.locale, "areasServed")}><PageLinks pages={oncePerPage(s, areas)} base={base} /></PlainPage>;
 }

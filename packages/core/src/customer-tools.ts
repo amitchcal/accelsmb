@@ -98,6 +98,7 @@ export const CUSTOMER_TOOL_TEXTS = {
   deliverHere: ["We deliver here from {n}, about {k} km away. Delivery fee about {f}.", "हम यहाँ {n} से डिलीवरी करते हैं, लगभग {k} किमी दूर। डिलीवरी शुल्क लगभग {f}।", "আমরা এখানে {n} থেকে ডেলিভারি করি, প্রায় {k} কিমি দূরে। ডেলিভারি চার্জ প্রায় {f}।", "Hum yahan {n} se delivery karte hain, lagbhag {k} km door. Delivery fee lagbhag {f}."],
   outletHere: ["Our nearest outlet is {n}, about {k} km away.", "हमारा सबसे पास का आउटलेट {n} है, लगभग {k} किमी दूर।", "আমাদের সবচেয়ে কাছের আউটলেট {n}, প্রায় {k} কিমি দূরে।", "Hamara sabse paas ka outlet {n} hai, lagbhag {k} km door."],
   visitHere: ["We make home visits here from {n}.", "हम यहाँ {n} से होम विज़िट करते हैं।", "আমরা এখানে {n} থেকে হোম ভিজিট করি।", "Hum yahan {n} se home visit karte hain."],
+  readIn: ["Read in another language:", "दूसरी भाषा में पढ़ें:", "অন্য ভাষায় পড়ুন:", "Doosri bhasha mein padhein:"],
   goodToKnow: ["Good to know in {n}", "{n} के लिए काम की बातें", "{n} সম্পর্কে জেনে রাখুন", "{n} ke liye kaam ki baatein"],
   contactForm: ["Send us a message", "हमें संदेश भेजें", "আমাদের বার্তা পাঠান", "Humein message bhejein"],
   yourMessage: ["What do you need?", "आपको क्या चाहिए?", "আপনার কী দরকার?", "Aapko kya chahiye?"],

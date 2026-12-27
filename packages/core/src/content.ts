@@ -1,17 +1,20 @@
 import { z } from "zod";
-import { DAYS, formatPaise, hasFeature, type Day, type ModuleFlag, type ModuleFlags, type Vertical } from "./domain.ts";
+import { DAYS, LOCALES, formatPaise, hasFeature, type Day, type Locale, type ModuleFlag, type ModuleFlags, type Vertical } from "./domain.ts";
 import { resolveOutlet, distanceKm, type OutletArea, type Point } from "./geofence.ts";
+import { healthClaims, HEALTH_RULES } from "./health-claims.ts";
 import type { Hours } from "./schemas.ts";
+import type { Topic } from "./topics.ts";
 
 // Organic content (ORG-03 to ORG-06): planning, drafting, the client's approval, and a pack that a person posts by hand.
 
 // ---- Switches
 /** Each part works only while "content" itself is on. A part joins this list when it does something. */
-export const CONTENT_PARTS = ["content_social", "content_google_posts", "content_articles", "content_areas"] as const satisfies readonly ModuleFlag[];
+export const CONTENT_PARTS = ["content_social", "content_google_posts", "content_articles", "content_areas", "content_search_results"] as const satisfies readonly ModuleFlag[];
 export type ContentPart = (typeof CONTENT_PARTS)[number];
-/** The one place that decides whether a part is on. Health businesses wait until their claims can be checked (ORG-15). */
+/** The one place that decides whether a part is on. Health businesses wait until a lawyer has confirmed the list of claims (ORG-15). */
 export const contentOn = (t: { modules: Partial<ModuleFlags>; vertical: Vertical }, part?: ContentPart) => contentAllowed(t.vertical) && t.modules.content === true && (!part || t.modules[part] === true);
-export const contentAllowed = (v: Vertical) => !hasFeature(v, "prescriptions");
+export const isHealth = (v: Vertical) => hasFeature(v, "prescriptions");
+export const contentAllowed = (v: Vertical) => !isHealth(v) || HEALTH_RULES.confirmedOn !== null;
 
 // ---- One piece of content
 export const CONTENT_KINDS = ["post", "story", "article", "area"] as const;
@@ -32,22 +35,44 @@ export const partOf = (channel: ContentChannel, kind: ContentKind): ContentPart 
 /** The types this client may plan, for each place. A place with none is left out. */
 export const choicesFor = (t: { modules: Partial<ModuleFlags>; vertical: Vertical }) => CONTENT_CHANNELS.map((channel) => ({ channel, kinds: CHANNEL_RULES[channel].kinds.filter((k) => contentOn(t, partOf(channel, k))) })).filter((c) => c.kinds.length > 0);
 
+/** Places the app can post to by itself once the client has connected them. Stories are still posted by hand. */
+export const canSend = (channel: ContentChannel, kind: ContentKind) => kind === "post" && channel !== "whatsapp_status" && channel !== "website";
+export const MOST_PHOTOS = 10;
+
+// ---- Languages (ORG-14)
+/** The language codes that browsers and search engines know. */
+export const LANGUAGE_CODES: Record<Locale, string> = { en: "en", hi: "hi", bn: "bn", hinglish: "hi-Latn" };
+const LETTERS: Partial<Record<Locale, RegExp>> = { hi: /[\u0900-\u097F]/gu, bn: /[\u0980-\u09FF]/gu };
+/** These are read by a person who knows the language before the client sees them. */
+export const needsReader = (l: Locale) => LETTERS[l] !== undefined;
+/** Whether at least half of the letters are in the script of the language. Names of items often stay in Latin letters. */
+export function rightScript(l: Locale, words: string): boolean {
+  const own = LETTERS[l], all = words.replace(LIVE, " ").match(/[\p{L}\p{M}]/gu)?.length ?? 0;
+  return !own || all === 0 || (words.replace(LIVE, " ").match(own)?.length ?? 0) * 2 >= all;
+}
+
 /** Late means its day has passed and it is still not out. */
 export const isLate = (c: { status: ContentStatus; day: string }, today: string) => c.day < today && ["idea", "draft", "waiting", "approved", "failed"].includes(c.status);
 
 const text = (max: number) => z.string().trim().max(max);
-export const contentSchema = z.object({ title: text(120).min(2), kind: z.enum(CONTENT_KINDS), channel: z.enum(CONTENT_CHANNELS), day: z.iso.date(), notes: text(1000).default(""), body: text(20_000).default("") });
+export const contentSchema = z.object({ title: text(120).min(2), kind: z.enum(CONTENT_KINDS), channel: z.enum(CONTENT_CHANNELS), day: z.iso.date(), notes: text(1000).default(""), body: text(20_000).default(""), locale: z.enum(LOCALES).optional() });
+export const copyContentSchema = z.object({ channel: z.enum(CONTENT_CHANNELS), locale: z.enum(LOCALES), day: z.iso.date().optional() });
+export const readContentSchema = z.object({ version: z.number().int().min(1), name: text(80).min(2) });
+export const contentSettingsSchema = z.object({ locales: z.array(z.enum(LOCALES)).max(4), autoPost: z.boolean(), reviewerId: z.uuid().nullable().default(null), reviewerTitle: text(120).default("") });
 /** The place an area page is about, and what is true only there. */
 export const areaSchema = z.object({ name: text(80).min(2), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), facts: z.array(text(200).min(3)).max(12).default([]) });
 export type ContentArea = z.infer<typeof areaSchema>;
 export const slugText = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/, "");
 const slug = z.string().trim().toLowerCase().max(70).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use small letters, digits and hyphens");
-export const updateContentSchema = z.object({ title: text(120).min(2), kind: z.enum(CONTENT_KINDS), channel: z.enum(CONTENT_CHANNELS), day: z.iso.date(), notes: text(1000), body: text(20_000), slug, description: text(160), author: text(80), area: areaSchema }).partial();
+export const updateContentSchema = z.object({ title: text(120).min(2), kind: z.enum(CONTENT_KINDS), channel: z.enum(CONTENT_CHANNELS), day: z.iso.date(), notes: text(1000), body: text(20_000), slug, description: text(160), author: text(80), area: areaSchema, linkTarget: z.enum(["site", "order", "book"]) }).partial();
+/** `more` adds the photo after those that are there; without it, the photo takes the first place. */
+const more = z.boolean().default(false);
 export const contentPhotoSchema = z.union([
-  z.object({ data: z.base64().max(11_000_000, "Choose a picture under 8 MB"), alt: text(160).min(2, "Describe the picture in a few words") }),
-  z.object({ mediaId: z.uuid() }),
-  z.object({ photoId: z.uuid() }),
+  z.object({ data: z.base64().max(11_000_000, "Choose a picture under 8 MB"), alt: text(160).min(2, "Describe the picture in a few words"), more }),
+  z.object({ mediaId: z.uuid(), more }),
+  z.object({ photoId: z.uuid(), more }),
 ]);
+export const dropPhotoSchema = z.object({ photoId: z.uuid().optional() });
 export const PHOTO_LABELS = ["item", "outlet", "area", "other"] as const;
 export type PhotoLabel = (typeof PHOTO_LABELS)[number];
 /** A photo from the client. Without the permission, and the agreement of anyone in it, it cannot be saved. */
@@ -69,15 +94,17 @@ export const postedSchema = z.object({ url: z.union([z.literal(""), z.url({ prot
 // ---- What a draft may say
 export interface ContentFacts {
   about: string; address: string; city: string; phone: string; hours: Hours;
-  items: { name: string; description: string; prices: { label: string; paise: number }[] }[];
+  items: { name: string; description: string; prices: { label: string; paise: number }[]; rx?: boolean }[];
   offers: { code: string; label: string; kind: "percent" | "flat"; value: number; minOrderPaise: number; maxDiscountPaise: number | null; lastDay: string | null }[];
   faqs: { question: string; answer: string }[];
   /** Charges the app works out itself, such as the delivery fee to the area a page is about. */
   fees?: { text: string; paise: number }[];
+  /** Set for clinics, pharmacies and labs, whose words are also checked for claims. */
+  health?: boolean;
 }
 export type FactKind = "business" | "item" | "offer" | "hours" | "faq" | "note";
 export interface Fact { kind: FactKind; text: string }
-export type ProblemKind = "price" | "offer" | "hours" | "fixed_price";
+export type ProblemKind = "price" | "offer" | "hours" | "fixed_price" | "claim";
 export interface ContentProblem { kind: ProblemKind; found: string }
 
 const DAY_WORDS: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -162,6 +189,7 @@ export function checkContent(draft: string, facts: ContentFacts, notes = "", liv
       else if (opening || !noteTimes.has(m[0].toLowerCase().replace(/\s/g, ""))) wrong("hours", m[0]);
     }
   }
+  if (facts.health) for (const found of healthClaims(draft, facts.items.filter((i) => i.rx).map((i) => i.name))) wrong("claim", found);
   return { used: [...used.values()], problems: [...problems.values()] };
 }
 
@@ -215,19 +243,26 @@ export function sameShare(a: string, b: string, names: string[]): number {
   return few.size ? [...few].filter((r) => many.has(r)).length / few.size : 0;
 }
 
-export type NotReady = "empty" | "long" | "photo" | "facts" | "description" | "place" | "local" | "same";
+export type NotReady = "empty" | "long" | "photo" | "facts" | "description" | "place" | "local" | "same" | "script" | "reader" | "reviewer";
 /** Why a piece cannot go to the client yet; empty when it can. */
-export function notReady(c: { body: string; channel: ContentChannel; hasPhoto: boolean; page?: { kind: ContentKind; description: string; served: boolean; localFacts: number; same: boolean } }, problems: ContentProblem[]): NotReady[] {
+export function notReady(c: { body: string; channel: ContentChannel; hasPhoto: boolean; /** Not in the script of its language, or not yet read by a person who knows it. */ script?: boolean; reader?: boolean; /** A health business has not named who answers for its content. */ reviewer?: boolean; page?: { kind: ContentKind; description: string; served: boolean; localFacts: number; same: boolean } }, problems: ContentProblem[]): NotReady[] {
   const p = c.page, area = p?.kind === "area", r = CHANNEL_RULES[c.channel];
   return [...(!c.body.trim() ? ["empty" as const] : []), ...(c.body.length > r.most ? ["long" as const] : []), ...((r.photo || p?.kind === "article") && !c.hasPhoto ? ["photo" as const] : []), ...(p && !p.description.trim() ? ["description" as const] : []), ...(area && !p.served ? ["place" as const] : []),
-    ...(area && p.localFacts < LOCAL_FACTS ? ["local" as const] : []), ...(area && p.same ? ["same" as const] : []), ...(problems.length ? ["facts" as const] : [])];
+    ...(area && p.localFacts < LOCAL_FACTS ? ["local" as const] : []), ...(area && p.same ? ["same" as const] : []), ...(problems.length ? ["facts" as const] : []), ...(c.script ? ["script" as const] : []), ...(c.reviewer ? ["reviewer" as const] : []),
+    // Asked last, so that nobody reads words that must still change.
+    ...(c.reader && c.body.trim() && !c.script && !problems.length ? ["reader" as const] : [])];
 }
 
 // ---- What the screens are given
 export interface ContentPiece {
   id: string; title: string; kind: ContentKind; channel: ContentChannel; day: string; status: ContentStatus; late: boolean; version: number;
   /** Empty for people who only approve, until the piece is sent to them. */
-  body: string; notes: string; photo: { id: string; alt: string } | null;
+  body: string; notes: string; photo: { id: string; alt: string } | null; /** The photos after the first. */ more: { id: string; alt: string }[];
+  locale: Locale; /** Who read the words in their language, while those words are unchanged. */ readBy: string | null; linkTarget: "site" | "order" | "book"; weekly: boolean;
+  /** Other pieces from the same idea: other places, and other languages. */
+  family: { id: string; channel: ContentChannel; kind: ContentKind; locale: Locale; status: ContentStatus }[];
+  /** What became of sending it to the connected page. "test" means nothing left this server. */
+  sent: { state: "sending" | "sent" | "test" | "failed"; error: string; at: string } | null;
   opened: boolean; decisionNote: string; approvedBy: string | null; approvedAt: string | null; postedAt: string | null; postedUrl: string;
   used: Fact[]; problems: ContentProblem[]; notReady: NotReady[];
   /** Only for a page on the website. `shown` has today's prices filled in. */
@@ -237,7 +272,15 @@ export interface ContentPiece {
 }
 export interface ContentView { pieces: ContentPiece[]; choices: { channel: ContentChannel; kinds: ContentKind[] }[]; /** Pages need the client's own domain. */ ownDomain: boolean; centre: Point | null; canWrite: boolean; budgetLeft: boolean; facts: Fact[]; photos: { id: string; alt: string }[];
   /** What the client has shared, what this week's request still lacks, and the names a photo can be labelled with. */
-  library: SharedPhoto[]; ask: { kind: PhotoLabel; label: string }[]; canShare: boolean; labels: Record<Exclude<PhotoLabel, "other">, string[]> }
+  library: SharedPhoto[]; ask: { kind: PhotoLabel; label: string }[]; canShare: boolean; labels: Record<Exclude<PhotoLabel, "other">, string[]>;
+  locales: Locale[]; mainLocale: Locale; settings: ContentSettings | null; /** Places connected to the client's own accounts. */ /** Nothing leaves this server; sending is only tried. */ practice: boolean; connected: Partial<Record<ContentChannel, "ok" | "again">>; searchOn: boolean }
+/** `people` are those who may be named as reviewer; only for health businesses. */
+export interface ContentSettings { locales: Locale[]; autoPost: boolean; reviewerId: string | null; reviewerTitle: string; health: boolean; people: { id: string; name: string }[] }
+export interface SearchPage { path: string; title: string; views: number; clicks: number; position: number; words: { word: string; views: number; clicks: number }[]; low: boolean }
+/** `practice` marks figures that were made up to try the screen. */
+export interface SearchView { latest: string | null; from: string | null; practice: boolean; connected: boolean; problem: string | null; views: number; clicks: number; pages: SearchPage[] }
+/** Seen often in search and rarely opened. */
+export const seldomOpened = (p: { views: number; clicks: number }) => p.views >= 100 && p.clicks / p.views < 0.02;
 export interface SharedPhoto { id: string; alt: string; kind: PhotoLabel; label: string; hasPeople: boolean; by: string | null; at: string; inUse: boolean }
 export interface ContentRow { id: string; tenantId: string; tenantName: string; title: string; kind: ContentKind; channel: ContentChannel; day: string; status: ContentStatus; late: boolean }
 
@@ -251,7 +294,7 @@ export const contentCalls = (call: <T>(method: string, path: string, body?: unkn
     editContent: (id: string, piece: string, v: unknown) => call<Ok>("PATCH", at(id, `/${piece}`), v),
     writeContent: (id: string, piece: string) => call<Ok>("POST", at(id, `/${piece}/write`), {}),
     contentPhoto: (id: string, piece: string, v: unknown) => call<Ok>("PUT", at(id, `/${piece}/photo`), v),
-    dropContentPhoto: (id: string, piece: string) => call<Ok>("POST", at(id, `/${piece}/photo/remove`), {}),
+    dropContentPhoto: (id: string, piece: string, photoId?: string) => call<Ok>("POST", at(id, `/${piece}/photo/remove`), { photoId }),
     sendContent: (id: string, piece: string) => call<Ok>("POST", at(id, `/${piece}/send`), {}),
     openContent: (id: string, piece: string, version: number) => call<Ok>("POST", at(id, `/${piece}/open`), { version }),
     decideContent: (id: string, pieces: { id: string; version: number }[], approve: boolean, note = "") => call<Ok>("POST", at(id, "/decide"), { pieces, approve, note }),
@@ -261,6 +304,12 @@ export const contentCalls = (call: <T>(method: string, path: string, body?: unkn
     linkContent: (id: string, piece: string) => call<Ok>("POST", at(id, `/${piece}/link`), {}),
     sharePhoto: (id: string, v: unknown) => call<{ id: string }>("POST", at(id, "/photos"), v),
     removePhoto: (id: string, photo: string) => call<Ok>("POST", at(id, `/photos/${photo}/remove`), {}),
+    copyContent: (id: string, piece: string, v: unknown) => call<{ id: string }>("POST", at(id, `/${piece}/copy`), v),
+    readContent: (id: string, piece: string, version: number, name: string) => call<Ok>("POST", at(id, `/${piece}/read`), { version, name }),
+    pushContent: (id: string, piece: string) => call<{ state: "sent" | "test" | "failed" }>("POST", at(id, `/${piece}/push`), {}),
+    saveContentSettings: (id: string, v: unknown) => call<Ok>("PUT", at(id, "/settings"), v),
+    contentTopics: (id: string) => call<Topic[]>("GET", at(id, "/topics")),
+    contentSearch: (id: string) => call<SearchView>("GET", at(id, "/search")),
     postedContent: (id: string, piece: string, url = "") => call<Ok>("POST", at(id, `/${piece}/posted`), { url }),
   };
 };

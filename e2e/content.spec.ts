@@ -77,3 +77,31 @@ test("an area page is checked against where the business really delivers", async
   // The next run writes the same words, which would rightly be stopped as a copy.
   await card.getByRole("button", { name: "Cancel this post" }).click(); await expect(card.getByText("Cancelled")).toHaveCount(1);
 });
+
+test("one idea goes to another language, is read, approved and tried", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const mark = String(Date.now()).slice(-6), title = `Evening pot ${mark}`, site = test.info().project.use.baseURL!, phone = test.info().project.name;
+  await signIn(page, ADMIN); await page.getByRole("link", { name: /Demo Biryani House/ }).first().click(); await page.waitForURL(/tenants\/[0-9a-f-]{36}/); const tenant = /tenants\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+  // Three different visitors ask the same thing.
+  for (const [i, q] of ["Do you deliver to Salt Lake?", "Can you deliver to Salt Lake on Sunday?", "Kya Salt Lake mein delivery hoti hai?"].entries()) expect((await page.request.post(`/api/v1/site/${tenant}/chat`, { headers: { origin: site }, data: { visitor: `${phone.replace(/[^a-z]/gi, "").padEnd(16, "x").slice(0, 16)}${mark}v${i}`.padEnd(32, "0").slice(0, 32), text: q } })).ok()).toBe(true);
+  await page.goto(`/admin/tenants/${tenant}/content`); await page.getByText("Content settings", { exact: true }).click(); await expect(page.getByRole("checkbox", { name: /English/ })).toBeDisabled(); await expect(page.getByRole("checkbox", { name: "বাংলা" })).toBeChecked(); await noSidewaysScroll(page); await shot(page, "settings");
+  await page.getByText("What customers ask about", { exact: true }).click(); const topic = page.getByTestId("topic").filter({ hasText: "Delivery" }).first(); await expect(topic).toContainText(/\d+ people/); await expect(topic).toContainText("salt"); await topic.getByRole("button", { name: /Plan this/ }).click();
+  await topic.getByLabel("What it is about").fill(title); await topic.getByLabel("Where it goes").selectOption("facebook"); await noSidewaysScroll(page); await shot(page, "topics"); await topic.getByRole("button", { name: "Save", exact: true }).click();
+  const card = page.getByTestId("content-piece").filter({ hasText: title }), english = page.locator('[data-testid="content-piece"][data-locale="en"]').filter({ hasText: title }), bengali = page.locator('[data-testid="content-piece"][data-locale="bn"]').filter({ hasText: title }), editing = page.getByTestId("content-piece").filter({ has: page.getByLabel("Words of the post") });
+  await english.getByRole("button", { name: "Edit" }).click(); await editing.getByLabel("Words of the post").fill("Chicken Biryani, ₹280 this evening."); await editing.getByRole("button", { name: "Save", exact: true }).click();
+  await english.getByRole("button", { name: "Open and read" }).click(); await english.getByLabel("Where it goes").selectOption("facebook"); await english.getByLabel("Language").selectOption("bn"); await english.getByRole("button", { name: "Plan it for another place or language" }).click(); await expect(card).toHaveCount(2); await shot(page, "family");
+
+  await expect(bengali.getByText("These words are not in the language of this piece yet.")).toBeVisible(); await bengali.getByRole("button", { name: "Edit" }).click(); await editing.getByLabel("Words of the post").fill("আজ সন্ধ্যায় চিকেন বিরিয়ানি, ₹280।"); await editing.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(bengali.getByRole("button", { name: "Send to the owner for approval" })).toHaveCount(0); await bengali.getByRole("button", { name: "Open and read" }).click();
+  await bengali.getByLabel("Name of the person who reads this language").fill("Sample Reader"); await noSidewaysScroll(page); await shot(page, "reader"); await bengali.getByRole("button", { name: "This person has read it" }).click(); await expect(bengali.getByText("Language checked by: Sample Reader")).toBeVisible(); await bengali.getByRole("button", { name: "Send to the owner for approval" }).click(); await expect(bengali.getByText("Waiting for approval", { exact: true })).toBeVisible();
+
+  const c = await browser.newContext({ ...test.info().project.use, baseURL: site }), owner = await c.newPage(); await signIn(owner, OWNER); await owner.goto("/app/content");
+  const theirs = owner.getByTestId("content-piece").filter({ hasText: title }).filter({ hasText: "Waiting for approval" }); await theirs.getByRole("button", { name: "Open and read" }).click(); await expect(theirs.getByText("আজ সন্ধ্যায় চিকেন বিরিয়ানি, ₹280।")).toBeVisible(); await theirs.getByRole("button", { name: "Approve" }).click(); await expect(owner.getByTestId("content-piece").filter({ hasText: title }).filter({ hasText: "Approved, ready to post" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Google Search results" })).toBeVisible(); await expect(owner.getByText("What customers ask about")).toHaveCount(0); await noSidewaysScroll(owner); await c.close();
+
+  await page.reload(); await bengali.getByRole("button", { name: "Open and read" }).click(); await bengali.getByRole("button", { name: "Try posting it (nothing goes out)" }).click(); await expect(bengali.getByText("Practice only: it was tried, and nothing was posted.")).toBeVisible(); await expect(bengali.getByText("Approved, ready to post")).toBeVisible(); await noSidewaysScroll(page); await shot(page, "tried");
+  while (await card.getByRole("button", { name: "Cancel this post" }).count()) { const n = await card.getByRole("button", { name: "Cancel this post" }).count(); await card.getByRole("button", { name: "Cancel this post" }).first().click(); await expect(card.getByRole("button", { name: "Cancel this post" })).toHaveCount(n - 1); }
+
+  // The page and its Bengali version lead to each other.
+  await page.goto("/demo-biryani/areas/sample-lake"); await expect(page.locator('link[hreflang="bn"]')).toHaveAttribute("href", /sample-lake-bn$/); await page.getByRole("link", { name: "বাংলা" }).click(); await expect(page.getByRole("heading", { level: 1, name: "নমুনা লেকের কাছে বিরিয়ানি" })).toBeVisible(); await expect(page.getByRole("link", { name: "English" })).toBeVisible(); await expect(page.locator("main")).toHaveAttribute("lang", "bn"); await noSidewaysScroll(page); await shot(page, "bengali-page");
+});

@@ -1,15 +1,16 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
-import { CHANNEL_RULES, PHOTO_LABELS, addDays, dayText, formatPaise, istDay, when, type ContentChannel, type ContentKind, type ContentPiece, type ContentStatus, type ContentView, type PhotoLabel, type Point, type SharedPhoto } from "@accelsmb/core";
+import { CHANNEL_RULES, LANGUAGE_CODES, LOCALE_NAMES, MOST_PHOTOS, PHOTO_LABELS, canSend, addDays, dayText, formatPaise, istDay, when, type ContentChannel, type ContentKind, type ContentPiece, type ContentStatus, type ContentView, type Locale, type PhotoLabel, type Point, type SharedPhoto } from "@accelsmb/core";
 import { Field, api } from "@/components/client";
 import { PageBody } from "@/components/page-body";
+import { Family, LanguageTag, Reader, Search, Send, Settings, Topics } from "./content-more";
 import { Area, Choice, Empty, FormBox, Page, Tag, Text, fileData, str, useTool, type Ctx } from "./kit";
 
 const PinMap = dynamic(() => import("@/components/map").then((m) => m.PinMap), { ssr: false });
 export const STATUS_TONE: Record<ContentStatus, "good" | "wait" | "bad" | "plain"> = { idea: "plain", draft: "plain", waiting: "wait", approved: "good", published: "good", failed: "bad", declined: "bad", cancelled: "plain" };
-type Tool = Pick<ReturnType<typeof useTool<ContentView>>, "t" | "busy" | "run">;
-const photoUrl = (ctx: Ctx, p: ContentPiece) => `/api/v1/tenants/${ctx.tenantId}/content/${p.id}/photo?v=${p.photo?.id}`;
+export type Tool = Pick<ReturnType<typeof useTool<ContentView>>, "t" | "busy" | "run">;
+const photoUrl = (ctx: Ctx, p: ContentPiece, photo = p.photo!.id) => `/api/v1/tenants/${ctx.tenantId}/content/${p.id}/photo?photo=${photo}`;
 
 /** The calendar, the drafts and the client's approval. The agency prepares; only the client approves (ORG-03 to ORG-06). */
 export function Content({ ctx }: { ctx: Ctx }) {
@@ -23,12 +24,14 @@ export function Content({ ctx }: { ctx: Ctx }) {
     <Page t={t} title={t("co_title")} note={note} loading={!data} action={make && !!data?.choices.length && <button type="button" className="btn-main" onClick={() => setAdding(true)}>{t("co_add")}</button>}>
       <p className="text-muted">{t("co_intro")}</p>
       {adding && data && <NewPiece view={data} tool={tool} ctx={ctx} close={() => setAdding(false)} />}
+      {data?.settings && <Settings ctx={ctx} view={data} tool={tool} />}{make && data && <Topics ctx={ctx} view={data} tool={tool} />}
       {!ctx.agency && <section className="grid gap-3"><h2 className="text-xl font-bold">{t("co_waiting")}</h2>{mine.length === 0 && <Empty>{t("co_noneWaiting")}</Empty>}
         {mine.length > 0 && <ul className="grid gap-3">{mine.map(card)}</ul>}
         {ready.length > 1 && <button type="button" className="btn-main justify-self-start" disabled={busy} onClick={() => void run(() => api.decideContent(ctx.tenantId, ready.map((p) => ({ id: p.id, version: p.version })), true))}>{t("co_approveAll")} ({ready.length})</button>}</section>}
       {data?.canShare && <Library ctx={ctx} view={data} tool={tool} />}
       <section className="grid gap-3"><h2 className="text-xl font-bold">{t("co_calendar")}</h2>{open.length === 0 && <Empty>{t("co_none")}</Empty>}<Days list={open} ctx={ctx} card={card} /></section>
       {onSite.length > 0 && <section className="grid gap-3"><h2 className="text-xl font-bold">{t("co_onSite")}</h2><ul className="grid gap-3">{onSite.map(card)}</ul></section>}
+      {data?.searchOn && <Search ctx={ctx} />}
       {data && !data.canShare && data.library.length > 0 && <Library ctx={ctx} view={data} tool={tool} />}
       {past.length > 0 && <details className="grid gap-3"><summary className="min-h-11 cursor-pointer text-xl font-bold">{t("co_past")} ({past.length})</summary><ul className="mt-3 grid gap-3">{past.map(card)}</ul></details>}
     </Page>
@@ -40,9 +43,10 @@ function Days({ list, ctx, card }: { list: ContentPiece[]; ctx: Ctx; card: (p: C
 function NewPiece({ view, tool: { t, busy, run }, ctx, close }: { view: ContentView; tool: Tool; ctx: Ctx; close: () => void }) {
   const [channel, setChannel] = useState<ContentChannel>(view.choices[0]!.channel), kinds = view.choices.find((c) => c.channel === channel)!.kinds;
   return (
-    <FormBox t={t} busy={busy} submit={t("save")} close={close} onSubmit={async (f) => { if (await run(() => api.addContent(ctx.tenantId, { title: str(f, "title"), channel, kind: str(f, "kind"), day: str(f, "day"), notes: str(f, "notes") }))) close(); }}>
+    <FormBox t={t} busy={busy} submit={t("save")} close={close} onSubmit={async (f) => { if (await run(() => api.addContent(ctx.tenantId, { title: str(f, "title"), channel, kind: str(f, "kind"), day: str(f, "day"), notes: str(f, "notes"), locale: str(f, "locale") || view.mainLocale }))) close(); }}>
       <Text label={t("co_topic")} name="title" minLength={2} maxLength={120} autoFocus /><Text label={t("day")} name="day" type="date" value={addDays(istDay(), 1)} />
       <Choice label={t("co_channel")} options={view.choices.map((c) => [c.channel, t(`ch_${c.channel}`)])} value={channel} onChange={setChannel} /><Choice key={channel} label={t("co_kind")} name="kind" options={kinds.map((k): [ContentKind, string] => [k, t(`co_${k}`)])} />
+      {view.locales.length > 1 && <Choice label={t("co_language")} name="locale" options={view.locales.map((l): [Locale, string] => [l, LOCALE_NAMES[l]])} value={view.mainLocale} />}
       <div className="sm:col-span-2"><Area label={`${t("co_notes")} (${t("optional")})`} hint={t("co_notesHelp")} name="notes" rows={2} required={false} /></div>
       {channel === "website" && !view.ownDomain && <p className="font-semibold text-gold-ink sm:col-span-2">{t("co_needDomain")}</p>}</FormBox>
   );
@@ -53,9 +57,10 @@ function Piece({ ctx, p, view, make, tool }: { ctx: Ctx; p: ContentPiece; view: 
   const id = ctx.tenantId, own = !ctx.agency, fixed = p.status === "cancelled" || (p.status === "published" && !p.page), site = p.page, waiting = p.status === "waiting", show = open && !!(p.body || p.photo), stale = p.problems.length > 0, version = [{ id: p.id, version: p.version }];
   const toggle = () => { if (!open && own && waiting && !p.opened) void run(() => api.openContent(id, p.id, p.version), "co_readNow"); setOpen(!open); };
   return (
-    <li className={`panel grid gap-3 p-4 ${waiting ? "border-gold" : ""}`} data-testid="content-piece"><div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><div><p className="text-lg font-bold">{p.title}</p><p className="text-muted">{[t(`ch_${p.channel}`), t(`co_${p.kind}`), dayText(p.day, ctx.locale)].join(", ")}</p></div><span className="flex flex-wrap gap-2">{site?.live && p.status !== "published" && <Tag tone="good">{t("co_onSite")}</Tag>}{p.late && <Tag tone="bad">{t("co_late")}</Tag>}<Tag tone={STATUS_TONE[p.status]}>{t(`co_${p.status}`)}</Tag></span></div>
+    <li className={`panel grid gap-3 p-4 ${waiting ? "border-gold" : ""}`} data-testid="content-piece" data-locale={p.locale}><div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1"><div><p className="text-lg font-bold">{p.title}</p><p className="text-muted">{[t(`ch_${p.channel}`), t(`co_${p.kind}`), dayText(p.day, ctx.locale)].join(", ")}</p></div><span className="flex flex-wrap gap-2">{site?.live && p.status !== "published" && <Tag tone="good">{t("co_onSite")}</Tag>}<LanguageTag p={p} view={view} />{p.weekly && make && p.status === "draft" && <Tag>{t("co_weekly")}</Tag>}{p.late && <Tag tone="bad">{t("co_late")}</Tag>}<Tag tone={STATUS_TONE[p.status]}>{t(`co_${p.status}`)}</Tag></span></div>
       {p.decisionNote && <p><strong>{t("co_ownerSaid")}:</strong> {p.decisionNote}</p>}
       {show && !editing && <Look ctx={ctx} p={p} t={t} />}
+      {p.readBy && make && <p className="text-muted">{t("co_readBy")}: {p.readBy}</p>}
       {p.approvedBy && <p className="text-muted">{t("co_approvedBy")}: {p.approvedBy}{p.approvedAt && `, ${when(p.approvedAt, ctx.locale)}`}</p>}
       {site?.live && <p className="text-muted"><a href={site.url} target="_blank" rel="noreferrer" className="break-all font-semibold text-brand underline">{site.url}</a>{p.status !== "published" && <>. {t("co_oldOnSite")}</>}</p>}
       {p.postedAt && (!site || p.status === "published") && <p className="text-muted">{t(site ? "co_onSite" : "co_published")}: {when(p.postedAt, ctx.locale)}{p.postedUrl && <>, <a href={p.postedUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">{t("co_postLink")}</a></>}</p>}
@@ -63,7 +68,10 @@ function Piece({ ctx, p, view, make, tool }: { ctx: Ctx; p: ContentPiece; view: 
         {make && (show || p.status !== "waiting") && p.notReady.length > 0 && p.status !== "idea" && <Trouble p={p} t={t} />}
         {!make && stale && <p className="font-semibold text-bad">{t("co_changed")}</p>}
         {site && make && p.status === "approved" && !view.ownDomain && <p className="font-semibold text-gold-ink">{t("co_needDomain")}</p>}
-        {!site && p.status === "approved" && open && <Pack ctx={ctx} p={p} stale={stale} copied={copied} setCopied={setCopied} tool={tool} />}
+        {make && p.notReady.length === 1 && p.notReady[0] === "reader" && !["cancelled", "published"].includes(p.status) && show && <Reader ctx={ctx} p={p} tool={tool} />}
+        {canSend(p.channel, p.kind) && ["approved", "failed"].includes(p.status) && (open || p.sent?.state === "failed") && <Send ctx={ctx} p={p} view={view} tool={tool} />}
+        {make && show && <Family ctx={ctx} p={p} view={view} tool={tool} />}
+        {!site && (p.status === "approved" || (p.status === "failed" && p.approvedAt)) && open && p.sent?.state !== "sending" && <Pack ctx={ctx} p={p} stale={stale} copied={copied} setCopied={setCopied} tool={tool} />}
         {why !== null && <form className="grid gap-3" onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.decideContent(id, version, false, why))) setWhy(null); }}><Field label={t("co_why")}>{(a) => <textarea {...a} rows={2} maxLength={500} value={why} autoFocus onChange={(e) => setWhy(e.target.value)} />}</Field><div className="flex gap-2"><button className="btn-main" disabled={busy}>{t("decline")}</button><button type="button" className="btn-quiet" onClick={() => setWhy(null)}>{t("cancel")}</button></div></form>}
         <div className="flex flex-wrap gap-2">
           {(p.body || p.photo) && !(waiting && own && open) && <button type="button" className={waiting && own ? "btn-main" : "btn-quiet"} aria-expanded={open} disabled={busy} onClick={toggle}>{t(open ? "co_close" : "co_open")}</button>}
@@ -81,7 +89,9 @@ function Look({ ctx, p, t }: { ctx: Ctx; p: ContentPiece; t: Tool["t"] }) {
     <figure className={`w-full ${p.page ? "max-w-2xl" : "max-w-sm"} overflow-hidden rounded-xl border border-line bg-white`} data-testid="content-look"><figcaption className="border-b border-line px-4 py-2 text-sm font-semibold text-muted">{t(`ch_${p.channel}`)}, {dayText(p.day, ctx.locale)}</figcaption>
       {/* eslint-disable-next-line @next/next/no-img-element -- private picture, served by our own API */}
       {p.photo && <img src={photoUrl(ctx, p)} alt={p.photo.alt} className="max-h-[28rem] w-full bg-tint object-contain" />}
-      {p.page ? <div className="grid gap-3 break-words px-4 py-3"><p className="text-2xl font-bold">{p.title}</p><p className="text-muted">{p.page.description}</p>{p.page.author && <p className="text-muted">{t("co_author").split(/[.।]/)[0]}: {p.page.author}</p>}<Served p={p} t={t} /><PageBody text={p.page.shown} />{!!p.page.area?.facts.length && <ul className="list-disc pl-5">{p.page.area.facts.map((f) => <li key={f}>{f}</li>)}</ul>}</div> : <p className="whitespace-pre-line break-words px-4 py-3">{p.body}</p>}</figure>
+      {/* eslint-disable-next-line @next/next/no-img-element -- private picture, served by our own API */}
+      {p.more.length > 0 && <div className="flex gap-1 overflow-x-auto p-1">{p.more.map((m) => <img key={m.id} src={photoUrl(ctx, p, m.id)} alt={m.alt} className="h-24 rounded" />)}</div>}
+      {p.page ? <div lang={LANGUAGE_CODES[p.locale]} className="grid gap-3 break-words px-4 py-3"><p className="text-2xl font-bold">{p.title}</p><p className="text-muted">{p.page.description}</p>{p.page.author && <p className="text-muted">{t("co_author").split(/[.।]/)[0]}: {p.page.author}</p>}<Served p={p} t={t} /><PageBody text={p.page.shown} />{!!p.page.area?.facts.length && <ul className="list-disc pl-5">{p.page.area.facts.map((f) => <li key={f}>{f}</li>)}</ul>}</div> : <p lang={LANGUAGE_CODES[p.locale]} className="whitespace-pre-line break-words px-4 py-3">{p.body}</p>}</figure>
   );
 }
 /** How the business really serves the area, worked out from its outlets. */
@@ -95,9 +105,9 @@ function Trouble({ p, t }: { p: ContentPiece; t: Tool["t"] }) {
 /** Everything needed to post by hand. The app itself never says that something was posted. */
 function Pack({ ctx, p, stale, copied, setCopied, tool: { t, busy, run } }: { ctx: Ctx; p: ContentPiece; stale: boolean; copied: boolean; setCopied: (v: boolean) => void; tool: Tool }) {
   return (
-    <form className="grid gap-3 rounded-lg bg-tint p-4" onSubmit={(e) => { e.preventDefault(); const url = str(new FormData(e.currentTarget), "url"); void run(() => api.postedContent(ctx.tenantId, p.id, url)); }}><p>{t("co_byYou")}</p>
+    <form className="grid gap-3 rounded-lg bg-tint p-4" onSubmit={(e) => { e.preventDefault(); const url = str(new FormData(e.currentTarget), "url"); void run(() => api.postedContent(ctx.tenantId, p.id, url)); }}>{!p.sent && <p>{t("co_byYou")}</p>}
       {ctx.caps.includes("broadcast.send") && <div className="grid gap-1"><p className="font-semibold">{t("co_link")}</p>{p.link ? <code className="select-all break-all rounded bg-white px-3 py-2">{p.link}</code> : <button type="button" className="btn-quiet justify-self-start" disabled={busy} onClick={() => void run(() => api.linkContent(ctx.tenantId, p.id))}>{t("co_makeLink")}</button>}<p className="text-muted">{t("co_linkHelp")}</p></div>}
-      {!stale && <div className="flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => void navigator.clipboard.writeText(p.body).then(() => setCopied(true)).catch(() => setCopied(false))}>{t(copied ? "copied" : "co_copy")}</button>{p.photo && <a className="btn-quiet" href={`${photoUrl(ctx, p)}&download`} download>{t("co_download")}</a>}</div>}
+      {!stale && <div className="flex flex-wrap gap-2"><button type="button" className="btn-main" onClick={() => void navigator.clipboard.writeText(p.body).then(() => setCopied(true)).catch(() => setCopied(false))}>{t(copied ? "copied" : "co_copy")}</button>{p.photo && <a className="btn-quiet" href={`${photoUrl(ctx, p)}&download`} download>{t("co_download")}</a>}{p.more.map((m, i) => <a key={m.id} className="btn-quiet" href={`${photoUrl(ctx, p, m.id)}&download`} download>{t("co_download")} {i + 2}</a>)}</div>}
       <Text label={`${t("co_postLink")} (${t("optional")})`} name="url" type="url" required={false} placeholder="https://" /><button className="btn-quiet justify-self-start" disabled={busy}>{t("co_markPosted")}</button></form>
   );
 }
@@ -106,7 +116,7 @@ function Editor({ ctx, p, view, tool, close }: { ctx: Ctx; p: ContentPiece; view
   // A page stays a page and a post stays a post; what a switch has turned off since stays visible for this piece.
   const site = p.page, choices = view.choices.filter((c) => (c.channel === "website") === !!site), channels = [...new Set([p.channel, ...choices.map((c) => c.channel)])], kinds = site ? [p.kind] : [...new Set([...(choices.find((c) => c.channel === channel)?.kinds ?? []), ...(channel === p.channel ? [p.kind] : [])])];
   const [pin, setPin] = useState<Point | null>(site?.area ?? null), start = pin ?? view.centre ?? { lat: 22.5726, lng: 88.3639 };
-  const values = () => { const f = new FormData(form.current!), area = str(f, "areaName"); return { ...(site && { description: str(f, "description"), ...(!site.everLive && { slug: str(f, "slug") }), ...(p.kind === "article" && { author: str(f, "author") }), ...(p.kind === "area" && area && { area: { name: area, ...(pin ?? start), facts: str(f, "facts").split("\n").map((x) => x.trim()).filter(Boolean) } }) }), title: str(f, "title"), channel, kind: str(f, "kind"), day: str(f, "day"), notes: str(f, "notes"), body: str(f, "body") }; };
+  const values = () => { const f = new FormData(form.current!), area = str(f, "areaName"); return { ...(channel === "google" && { linkTarget: str(f, "linkTarget") }), ...(site && { description: str(f, "description"), ...(!site.everLive && { slug: str(f, "slug") }), ...(p.kind === "article" && { author: str(f, "author") }), ...(p.kind === "area" && area && { area: { name: area, ...(pin ?? start), facts: str(f, "facts").split("\n").map((x) => x.trim()).filter(Boolean) } }) }), title: str(f, "title"), channel, kind: str(f, "kind"), day: str(f, "day"), notes: str(f, "notes"), body: str(f, "body") }; };
   return (
     <div className="grid gap-5 border-t border-line pt-4 lg:grid-cols-[3fr_2fr]">
       <div className="grid content-start gap-4"><form ref={form} className="grid gap-4 sm:grid-cols-2" onSubmit={async (e) => { e.preventDefault(); if (await run(() => api.editContent(id, p.id, values()))) close(); }}>
@@ -118,6 +128,7 @@ function Editor({ ctx, p, view, tool, close }: { ctx: Ctx; p: ContentPiece; view
         {site && p.kind === "area" && <><Text label={t("co_areaName")} name="areaName" value={site.area?.name ?? ""} minLength={2} maxLength={80} />
           <div className="grid gap-2 sm:col-span-2"><p className="font-semibold">{t("co_areaPin")}</p><PinMap start={start} focus={null} label={t("co_areaPin")} onMove={setPin} /><Served p={p} t={t} /></div>
           <div className="sm:col-span-2"><Area label={t("co_areaFacts")} hint={t("co_areaFactsHelp")} name="facts" value={site.area?.facts.join("\n") ?? ""} rows={4} maxLength={2400} required={false} /></div></>}
+        {channel === "google" && <Choice label={t("linkTarget")} name="linkTarget" options={(["site", "order", "book"] as const).map((k) => [k, t(`lt_${k}`)])} value={p.linkTarget} />}
         <div className="sm:col-span-2"><Area label={`${t("co_notes")} (${t("optional")})`} hint={t("co_notesHelp")} name="notes" value={p.notes} rows={2} required={false} /></div>
         <div className="sm:col-span-2"><Area key={p.version} label={t("co_caption")} hint={!view.canWrite ? t("co_byHand") : !view.budgetLeft ? t("co_budgetUsed") : p.body ? t("co_replaces") : undefined} name="body" value={p.body} rows={site ? 18 : 8} maxLength={CHANNEL_RULES[channel].most} required={false} /></div>
         {site && <p className="text-muted sm:col-span-2">{t("co_pageHelp")}</p>}
@@ -131,15 +142,18 @@ function Editor({ ctx, p, view, tool, close }: { ctx: Ctx; p: ContentPiece; view
   );
 }
 function PhotoBox({ ctx, p, view, tool: { t, busy, run } }: { ctx: Ctx; p: ContentPiece; view: ContentView; tool: Tool }) {
-  const id = ctx.tenantId;
+  const id = ctx.tenantId, many = canSend(p.channel, p.kind) && p.channel !== "google" && !!p.photo && p.more.length + 1 < MOST_PHOTOS, [more, setMore] = useState(false), add = more && many;
   return (
     <section className="grid gap-3 border-t border-line pt-4"><h4 className="font-bold">{t("co_photo")}</h4>
       {/* eslint-disable-next-line @next/next/no-img-element -- private picture, served by our own API */}
-      {p.photo && <div className="flex items-end gap-3"><img src={photoUrl(ctx, p)} alt={p.photo.alt} className="h-32 rounded-lg" /><button type="button" className="btn text-bad underline underline-offset-4" disabled={busy} onClick={() => void run(() => api.dropContentPhoto(id, p.id))}>{t("remove")}</button></div>}
-      {view.library.length > 0 && <><p className="font-semibold">{t("ph_fromClient")}</p><div className="flex flex-wrap gap-2">{view.library.map((m) => <button key={m.id} type="button" disabled={busy} className="grid gap-1 rounded-lg border border-line p-1 text-sm" onClick={() => void run(() => api.contentPhoto(id, p.id, { photoId: m.id }))}><Shared ctx={ctx} photo={m} className="h-20 rounded" />{m.label}</button>)}</div></>}
+      {p.photo && <div className="flex items-end gap-3"><img src={photoUrl(ctx, p)} alt={p.photo.alt} className="h-32 rounded-lg" /><button type="button" className="btn text-bad underline underline-offset-4" disabled={busy} onClick={() => void run(() => api.dropContentPhoto(id, p.id, p.photo!.id))}>{t("remove")}</button></div>}
+      {/* eslint-disable-next-line @next/next/no-img-element -- private picture, served by our own API */}
+      {p.more.length > 0 && <ul className="flex flex-wrap gap-3">{p.more.map((m) => <li key={m.id} className="grid gap-1"><img src={photoUrl(ctx, p, m.id)} alt={m.alt} className="h-20 rounded-lg" /><button type="button" className="btn text-bad underline underline-offset-4" disabled={busy} aria-label={`${t("remove")}: ${m.alt}`} onClick={() => void run(() => api.dropContentPhoto(id, p.id, m.id))}>{t("remove")}</button></li>)}</ul>}
+      {many && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={more} onChange={(e) => setMore(e.target.checked)} className="size-5 shrink-0" />{t("co_morePhotos")}</label>}
+      {view.library.length > 0 && <><p className="font-semibold">{t("ph_fromClient")}</p><div className="flex flex-wrap gap-2">{view.library.map((m) => <button key={m.id} type="button" disabled={busy} className="grid gap-1 rounded-lg border border-line p-1 text-sm" onClick={() => void run(() => api.contentPhoto(id, p.id, { photoId: m.id, more: add }))}><Shared ctx={ctx} photo={m} className="h-20 rounded" />{m.label}</button>)}</div></>}
       {/* eslint-disable-next-line @next/next/no-img-element -- already small and in WebP */}
-      {view.photos.length > 0 && <><p className="font-semibold">{t("co_sitePhoto")}</p><div className="flex flex-wrap gap-2">{view.photos.map((m) => <button key={m.id} type="button" disabled={busy} className="rounded-lg border border-line p-1" onClick={() => void run(() => api.contentPhoto(id, p.id, { mediaId: m.id }))}><img src={`/api/v1/media/${m.id}`} alt={m.alt} className="h-16 rounded" /></button>)}</div></>}
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget, f = new FormData(el), file = f.get("file") as File; void run(async () => { await api.contentPhoto(id, p.id, { data: await fileData(file), alt: str(f, "alt") }); el.reset(); }); }}>
+      {view.photos.length > 0 && <><p className="font-semibold">{t("co_sitePhoto")}</p><div className="flex flex-wrap gap-2">{view.photos.map((m) => <button key={m.id} type="button" disabled={busy} className="rounded-lg border border-line p-1" onClick={() => void run(() => api.contentPhoto(id, p.id, { mediaId: m.id, more: add }))}><img src={`/api/v1/media/${m.id}`} alt={m.alt} className="h-16 rounded" /></button>)}</div></>}
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget, f = new FormData(el), file = f.get("file") as File; void run(async () => { await api.contentPhoto(id, p.id, { data: await fileData(file), alt: str(f, "alt"), more: add }); el.reset(); }); }}>
         <Field label={t("co_photo")}>{(a) => <input {...a} name="file" type="file" accept="image/jpeg,image/png,image/webp" required />}</Field><Text label={t("co_photoAlt")} name="alt" minLength={2} maxLength={160} /><button className="btn-quiet justify-self-start" disabled={busy}>{t("co_addPhoto")}</button></form></section>
   );
 }

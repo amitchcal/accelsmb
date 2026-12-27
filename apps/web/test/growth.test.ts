@@ -262,6 +262,8 @@ describe("stock, sizes, preorders and members (business types)", () => {
 
 describe("Google, calls, courier (WEB-04, VOC-04, 3PL)", () => {
   it("drafts replies and marks them as tests while Google is not connected", async () => {
+    // A client who plans Google posts in the content calendar cannot post from here (ORG-12).
+    await sql(`update tenants set modules = modules || '{"content_google_posts":false}' where slug = 'demo-biryani'`);
     const v = await get<GoogleView>(FOOD, "biryani", "/google"); expect(v.connected).toBe(false); expect(v.reviews.length).toBe(2);
     await post(FOOD, "biryani", `/google/reviews/${v.reviews[0]!.id}/reply`, { reply: "Thank you very much." }); const { id } = await post(FOOD, "biryani", "/google/posts", { summary: "Fresh biryani all week long." }); await post(FOOD, "biryani", `/google/posts/${id}/publish`);
     const after = await get<GoogleView>(FOOD, "biryani", "/google"); expect(after.reviews.find((r) => r.id === v.reviews[0]!.id)!.status).toBe("test"); expect(after.posts.find((x) => x.id === id)!.status).toBe("test");

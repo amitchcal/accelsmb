@@ -2,7 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { DAYS, VERTICAL_PRESETS, formatPaise, hasFeature, textOn } from "@accelsmb/core";
+import { DAYS, LANGUAGE_CODES, VERTICAL_PRESETS, formatPaise, hasFeature, textOn } from "@accelsmb/core";
 import { hoursLines } from "./knowledge";
 import { appUrl, siteUrl } from "./site-url";
 import { bookingChoices } from "./bookings";
@@ -45,14 +45,18 @@ export function pageMeta({ site, url }: { site: Site; url: string }, path = "", 
 /** A page about one subject: its own title, description, address and photo. */
 export function articleMeta(f: { site: Site; url: string }, p: LivePage): Metadata {
   const meta = pageMeta(f, p.path, p.title, p.description);
-  return { ...meta, openGraph: { ...meta.openGraph, type: "article", publishedTime: p.firstAt, modifiedTime: p.at, ...(p.photo ? { images: [{ url: contentPicture(p.photo.id), width: p.photo.width, height: p.photo.height, alt: p.photo.alt }] } : {}) } as Metadata["openGraph"] };
+  // Each language version names all the others and itself, so that a search shows people the one they read.
+  const own = p.versions.find((v) => v.locale === f.site.locale) ?? p.versions[0], languages = p.versions.length > 1 ? { languages: { ...Object.fromEntries(p.versions.map((v) => [LANGUAGE_CODES[v.locale], `${f.url}${v.path}`])), "x-default": `${f.url}${own!.path}` } } : {};
+  return { ...meta, alternates: { ...meta.alternates, ...languages }, openGraph: { ...meta.openGraph, type: "article", publishedTime: p.firstAt, modifiedTime: p.at, ...(p.photo ? { images: [{ url: contentPicture(p.photo.id), width: p.photo.width, height: p.photo.height, alt: p.photo.alt }] } : {}) } as Metadata["openGraph"] };
 }
 /** The same title, dates, author and photo that the reader sees. */
 export function articleData(s: Site, url: string, p: LivePage): string {
   const business = { "@type": VERTICAL_PRESETS[s.vertical].schemaType, "@id": `${url}#business`, name: s.name, url, ...(s.profile.phone ? { telephone: s.profile.phone } : {}), ...(p.area ? { areaServed: { "@type": "Place", name: p.area.name } } : {}) };
-  const article = p.kind === "article" ? [{ "@type": "Article", headline: p.title, description: p.description, mainEntityOfPage: `${url}${p.path}`, datePublished: p.firstAt, dateModified: p.at, ...(p.photo ? { image: `${appUrl()}${contentPicture(p.photo.id)}` } : {}), author: p.author ? { "@type": "Person", name: p.author } : { "@id": `${url}#business` }, publisher: { "@id": `${url}#business` } }] : [];
+  const article = p.kind === "article" ? [{ "@type": "Article", headline: p.title, inLanguage: LANGUAGE_CODES[p.locale], description: p.description, mainEntityOfPage: `${url}${p.path}`, datePublished: p.firstAt, dateModified: p.at, ...(p.photo ? { image: `${appUrl()}${contentPicture(p.photo.id)}` } : {}), author: p.author ? { "@type": "Person", name: p.author } : { "@id": `${url}#business` }, publisher: { "@id": `${url}#business` } }] : [];
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [business, ...article] }).replace(/</g, "\\u003c");
 }
+/** One entry for each page: in the language of the website, or in the first language it has. The page itself leads to the others. */
+export const oncePerPage = (s: Pick<Site, "locale">, pages: LivePage[]) => pages.filter((p) => p.path === (p.versions.find((v) => v.locale === s.locale) ?? p.versions[0])?.path);
 /** What this client's website has besides the home page, for links and the sitemap. */
 export async function siteParts(s: Site) {
   const pages = await livePages(s), estimates = (["catering", "gifting", "bridal", "tests"] as const).some((f) => hasFeature(s.vertical, f));

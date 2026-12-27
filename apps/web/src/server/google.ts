@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
-import { DAYS, addDays, istDay, weekday, type GooglePost, type GoogleReview, type GoogleView, type Principal, type googlePostSchema } from "@accelsmb/core";
+import { DAYS, addDays, contentOn, istDay, weekday, type GooglePost, type GoogleReview, type GoogleView, type Principal, type googlePostSchema } from "@accelsmb/core";
+import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
-import { as, iso, log, tenantOf, type Tenant } from "./common";
+import { as, iso, log, tenantOf, ymd, type Tenant } from "./common";
 import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { getLlm, isLocal } from "./llm";
@@ -11,16 +12,18 @@ import { COST, bot, recordUsage } from "./usage";
 import { same } from "./whatsapp";
 
 const SCOPES = "https://www.googleapis.com/auth/business.manage https://www.googleapis.com/auth/calendar.events";
+/** Reading only. Asked for only when the client has search results switched on. */
+const SEARCH_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
 const app = () => (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? { id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET } : null);
 const redirectUri = () => `${appUrl()}/api/v1/google/callback`;
 const signState = (body: string) => createHmac("sha256", process.env.AUTH_SECRET || "local-development-only").update(`google:${body}`).digest("base64url");
 
 /** Google's own consent page. The state is signed and tied to the person who pressed the button, and lasts ten minutes. */
-export function connectUrl(who: Principal, tenantId: string): { url: string } {
-  const a = app();
+export async function connectUrl(who: Principal, tenantId: string): Promise<{ url: string }> {
+  const a = app(), t = await as(who, (tx) => tenantOf(tx, tenantId));
   if (!a) throw new HttpError(409, "not_set_up", "The Google app is not set up yet: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server's settings");
   const body = `${tenantId}.${who.userId}.${Date.now() + 600_000}`;
-  return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: a.id, redirect_uri: redirectUri(), response_type: "code", scope: SCOPES, access_type: "offline", prompt: "consent", state: `${body}.${signState(body)}` })}` };
+  return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: a.id, redirect_uri: redirectUri(), response_type: "code", scope: contentOn(t, "content_search_results") ? `${SCOPES} ${SEARCH_SCOPE}` : SCOPES, access_type: "offline", prompt: "consent", state: `${body}.${signState(body)}` })}` };
 }
 export async function googleCallback(who: Principal, req: Request): Promise<Response> {
   const q = new URL(req.url).searchParams, [tenantId, userId, until, sig] = (q.get("state") ?? "").split("."), a = app();
@@ -50,6 +53,8 @@ async function google<T>(token: string, method: string, url: string, body?: unkn
   if (!res.ok) throw new Error(`Google answered ${res.status}`);
   return (await res.json().catch(() => ({}))) as T;
 }
+/** The key to read Search Console, or nothing while Google is not connected. */
+export const searchToken = (tenantId: string) => access(tenantId);
 const place = async (tenantId: string) => (await as(bot(tenantId), (tx) => tx.query<{ id: string | null }>("select external_id as id from connections where tenant_id = $1 and provider = 'google'", [tenantId])))[0]?.id ?? null;
 export const setPlace = (who: Principal, id: string, location: string) => as(who, async (tx) => { if (!(await tx.query("update connections set external_id = $2 where tenant_id = $1 and provider = 'google' returning id", [id, location])).length) throw new HttpError(409, "not_set_up", "Connect Google first"); });
 /** The business listings this Google account manages, to choose from. */
@@ -64,16 +69,19 @@ export async function listPlaces(who: Principal, id: string): Promise<{ id: stri
 
 export const googleView = (who: Principal, id: string): Promise<GoogleView> => as(who, async (tx) => {
   const [c] = await tx.query<{ status: string; place: string | null; error: string | null; at: Date | null }>("select status, external_id as place, error, last_sync_at as at from connections where tenant_id = $1 and provider = 'google'", [id]);
+  const t = await tenantOf(tx, id);
   return {
-    ready: !!app(), connected: !!c, place: c?.place ?? null, error: c?.error ?? null, lastSyncAt: iso(c?.at ?? null),
+    ready: !!app(), inCalendar: contentOn(t, "content_google_posts"), connected: !!c, place: c?.place ?? null, error: c?.error ?? null, lastSyncAt: iso(c?.at ?? null),
     reviews: (await tx.query<GoogleReview>(`select id, author, rating, comment, reviewed_at as "reviewedAt", reply, status, error from google_reviews where tenant_id = $1 order by (status in ('new','drafted','failed')) desc, reviewed_at desc limit 100`, [id])).map((r) => ({ ...r, reviewedAt: iso(r.reviewedAt)! })),
     posts: (await tx.query<GooglePost>(`select id, summary, link_target as "linkTarget", status, error, created_at as "createdAt" from google_posts where tenant_id = $1 order by created_at desc limit 50`, [id])).map((p) => ({ ...p, createdAt: iso(p.createdAt)! })),
   };
 });
-export const createPost = (who: Principal, id: string, v: z.output<typeof googlePostSchema>) => as(who, async (tx) => { const [p] = await tx.query<{ id: string }>("insert into google_posts (tenant_id, summary, link_target, status) values ($1,$2,$3,'draft') returning id", [id, v.summary, v.linkTarget]); return { id: p!.id }; });
+/** Once posts are planned in the content calendar, nothing goes to Google without the client's approval there. */
+const notInCalendar = async (tx: Tx, id: string) => { if (contentOn(await tenantOf(tx, id), "content_google_posts")) throw new HttpError(409, "not_set_up", "Google posts are planned and approved in the content calendar"); };
+export const createPost = (who: Principal, id: string, v: z.output<typeof googlePostSchema>) => as(who, async (tx) => { await notInCalendar(tx, id); const [p] = await tx.query<{ id: string }>("insert into google_posts (tenant_id, summary, link_target, status) values ($1,$2,$3,'draft') returning id", [id, v.summary, v.linkTarget]); return { id: p!.id }; });
 /** Nothing reaches Google until a person has pressed the button. */
 export async function publishPost(who: Principal, id: string, postId: string, summary?: string) {
-  await as(who, async (tx) => { if (!(await tx.query("update google_posts set status = 'queued', summary = coalesce($3, summary), error = null where tenant_id = $1 and id = $2 and status in ('draft','failed','test') returning id", [id, postId, summary ?? null])).length) throw notFound(); await log(tx, who, id, "google.post", { postId }); });
+  await as(who, async (tx) => { await notInCalendar(tx, id); if (!(await tx.query("update google_posts set status = 'queued', summary = coalesce($3, summary), error = null where tenant_id = $1 and id = $2 and status in ('draft','failed','test') returning id", [id, postId, summary ?? null])).length) throw notFound(); await log(tx, who, id, "google.post", { postId }); });
   await pushPost(id, postId);
 }
 export async function sendReply(who: Principal, id: string, reviewId: string, reply: string) {
@@ -88,10 +96,19 @@ async function push(tenantId: string, table: "google_posts" | "google_reviews", 
   else try { googleId = await work(token, at); } catch (e) { status = "failed"; error = (e as Error).message.slice(0, 200); }
   await as(bot(tenantId), (tx) => tx.query(`update ${table} set status = $3, error = $4${googleId && table === "google_posts" ? ", google_id = $5" : ""} where tenant_id = $1 and id = $2 and status = 'queued'`, [tenantId, rowId, status, error, ...(googleId && table === "google_posts" ? [googleId] : [])]));
 }
+interface LocalPost { summary: string; target: string; url: string; language: string; photo?: string }
+const newLocalPost = (token: string, at: string, p: LocalPost) => google<{ name?: string; searchUrl?: string }>(token, "POST", `https://mybusiness.googleapis.com/v4/${at}/localPosts`, { languageCode: p.language, summary: p.summary, topicType: "STANDARD", callToAction: { actionType: { site: "LEARN_MORE", order: "ORDER", book: "BOOK" }[p.target], url: p.url }, ...(p.photo ? { media: [{ mediaFormat: "PHOTO", sourceUrl: p.photo }] } : {}) });
+/** A post from the content calendar (ORG-12). */
+export async function localPost(tenantId: string, p: LocalPost): Promise<{ id: string; url: string }> {
+  const token = await access(tenantId), at = await place(tenantId);
+  if (!token || !at) throw new Error("Google asks the client to connect again");
+  const r = await newLocalPost(token, at, p);
+  return { id: r.name ?? "", url: r.searchUrl ?? "" };
+}
 async function pushPost(tenantId: string, postId: string) {
   const { t, p } = await as(bot(tenantId), async (tx) => ({ t: await tenantOf(tx, tenantId), p: (await tx.query<{ summary: string; target: string }>("select summary, link_target as target from google_posts where tenant_id = $1 and id = $2", [tenantId, postId]))[0]! }));
   const url = p.target === "site" ? t.url : `${t.url}/${p.target}`;
-  await push(tenantId, "google_posts", postId, async (token, at) => (await google<{ name?: string }>(token, "POST", `https://mybusiness.googleapis.com/v4/${at}/localPosts`, { languageCode: "en", summary: p.summary, topicType: "STANDARD", callToAction: { actionType: { site: "LEARN_MORE", order: "ORDER", book: "BOOK" }[p.target], url } })).name ?? null);
+  await push(tenantId, "google_posts", postId, async (token, at) => (await newLocalPost(token, at, { summary: p.summary, target: p.target, url, language: "en" })).name ?? null);
 }
 async function pushReply(tenantId: string, reviewId: string) {
   const [r] = await as(bot(tenantId), (tx) => tx.query<{ gid: string; reply: string }>("select google_id as gid, reply from google_reviews where tenant_id = $1 and id = $2", [tenantId, reviewId]));
@@ -131,13 +148,22 @@ export async function draftReplies(t: Tenant): Promise<void> {
     await as(bot(t.id), (tx) => tx.query("update google_reviews set reply = $3, status = 'drafted' where tenant_id = $1 and id = $2 and status = 'new'", [t.id, r.id, text]));
   }
 }
+/** The words are always English, whatever the client's language is. */
+const weekly = (tx: Tx, t: Tenant, summary: string, target: string, week: string | null, today: string) => tx.query("insert into content_items (tenant_id, title, kind, channel, day, body, status, week, link_target, locale) values ($1,$2,'post','google',$3,$4,'draft',$5,$6,'en') on conflict do nothing", [t.id, summary.slice(0, 60), addDays(today, 2), summary, week, target]);
 /** One draft post a week, about something the client really sells. */
 export async function draftPost(t: Tenant): Promise<void> {
   const today = istDay(), monday = addDays(today, -DAYS.indexOf(weekday(today)));
   await as(bot(t.id), async (tx) => {
+    if (contentOn(t, "content_google_posts")) {
+      // A draft from before the switch moves to the calendar, where the client approves it. Posts that went out stay in the history.
+      for (const p of await tx.query<{ summary: string; target: string; week: Date | string | null }>("update google_posts set status = 'cancelled' where tenant_id = $1 and status = 'draft' returning summary, link_target as target, week", [t.id])) await weekly(tx, t, p.summary, p.target, p.week && ymd(p.week), today);
+      if ((await tx.query("select 1 from content_items where tenant_id = $1 and week = $2", [t.id, monday])).length) return;
+    }
     if ((await tx.query("select 1 from google_posts where tenant_id = $1 and week = $2", [t.id, monday])).length) return;
     const [i] = await tx.query<{ name: string; description: string }>("select name, description from catalog_items where tenant_id = $1 and is_active order by md5(id::text || $2) limit 1", [t.id, monday]);
-    if (i) await tx.query("insert into google_posts (tenant_id, summary, link_target, week) values ($1,$2,$3,$4) on conflict do nothing", [t.id, `This week at ${t.name}: ${i.name}. ${i.description} ${t.modules.ordering ? "Order directly from our website." : "Visit us or book from our website."}`.replace(/\s+/g, " "), t.modules.ordering ? "order" : "site", monday]);
+    const summary = i && `This week at ${t.name}: ${i.name}. ${i.description} ${t.modules.ordering ? "Order directly from our website." : "Visit us or book from our website."}`.replace(/\s+/g, " "), target = t.modules.ordering ? "order" : "site";
+    if (summary && contentOn(t, "content_google_posts")) await weekly(tx, t, summary, target, monday, today);
+    else if (summary) await tx.query("insert into google_posts (tenant_id, summary, link_target, week) values ($1,$2,$3,$4) on conflict do nothing", [t.id, summary, target, monday]);
   });
 }
 

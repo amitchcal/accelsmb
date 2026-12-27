@@ -3,7 +3,7 @@ import { useState } from "react";
 import { DAYS, LOCALES, LOCALE_NAMES, MODULE_FLAGS, TENANT_STATUSES, VERTICALS, VERTICAL_PRESETS, contentAllowed, rupeesToPaise, type BusinessProfile, type ModuleFlag, type TenantDetail } from "@accelsmb/core";
 import { Field, Note, Switch, api, useAction } from "@/components/client";
 
-const MODULE_NAMES: Record<ModuleFlag, string> = { website: "Website", chatbot: "AI chatbot", voice: "AI voice", crm: "CRM", reviews: "Reviews", ordering: "Ordering", campaigns: "Campaigns", payments: "Payments", content: "Content calendar", content_social: "Content: social posts", content_google_posts: "Content: Google posts", content_articles: "Content: articles", content_areas: "Content: area pages" };
+const MODULE_NAMES: Record<ModuleFlag, string> = { website: "Website", chatbot: "AI chatbot", voice: "AI voice", crm: "CRM", reviews: "Reviews", ordering: "Ordering", campaigns: "Campaigns", payments: "Payments", content: "Content calendar", content_social: "Content: social posts", content_google_posts: "Content: Google posts", content_articles: "Content: articles", content_areas: "Content: area pages", content_search_results: "Content: search results" };
 const DAY_NAMES = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 
 export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {

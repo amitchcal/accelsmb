@@ -51,7 +51,7 @@ test("content in the app: the owner reads and approves two posts, then marks one
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/app-content-approve.png`, fullPage: true });
   await page.getByRole("button", { name: "Approve all you have opened (2)" }).click(); await expect(page.getByText("Nothing is waiting for you.")).toBeVisible(); await expect(page.getByText("Approved, ready to post")).toHaveCount(3);
   // The first one that can still be opened is the earliest approved post.
-  await page.getByRole("button", { name: "Open and read" }).first().click(); await page.getByRole("button", { name: "I have posted it" }).click(); await expect(page.getByText("Posted", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open and read" }).first().click(); const posted = page.getByText("Posted", { exact: true }), before = await posted.count(); await page.getByRole("button", { name: "I have posted it" }).click(); await expect(posted).toHaveCount(before + 1);
 });
 test("content in the app: the owner sends a photo with permission", async ({ page }) => {
   test.skip(test.info().project.name !== "android", "one phone is enough");

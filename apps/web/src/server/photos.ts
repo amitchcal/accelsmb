@@ -19,7 +19,7 @@ export async function libraryView(tx: Tx, who: Principal, t: Tenant, k: Known): 
   const sent = (w: Wanted) => rows.some((r) => r.kind === w.kind && r.label === w.label && new Date(r.at) >= new Date(a!.at));
   return { library: rows.map((r) => ({ ...r, at: iso(r.at)! })), ask: (a?.wanted ?? []).filter((w) => !sent(w)), canShare: mayShare(who), labels: { item: k.facts.items.map((i) => i.name), outlet: k.outlets.map((o) => o.name), area: areaNames(t, k) } };
 }
-const IN_USE = "exists (select 1 from content_items c where c.tenant_id = p.tenant_id and c.status <> 'cancelled' and (c.photo_id = p.id or c.live->>'photoId' = p.id::text))";
+const IN_USE = "exists (select 1 from content_items c where c.tenant_id = p.tenant_id and c.status <> 'cancelled' and (c.photo_id = p.id or p.id = any(c.more_photos) or c.live->>'photoId' = p.id::text))";
 const monday = (now = new Date()) => { const d = istDay(now); return addDays(d, -DAYS.indexOf(weekday(d))); };
 
 /** Saves a photo from the client. It is drawn again as a new JPEG, which leaves behind the place, the phone and everything else the file carried. */

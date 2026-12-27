@@ -7,7 +7,7 @@ export type Role = (typeof ROLES)[number];
 export const TENANT_STATUSES = ["trial", "active", "suspended"] as const;
 export type TenantStatus = (typeof TENANT_STATUSES)[number];
 
-export const MODULE_FLAGS = ["website", "chatbot", "voice", "crm", "reviews", "ordering", "campaigns", "payments", "content", "content_social", "content_google_posts", "content_articles", "content_areas"] as const;
+export const MODULE_FLAGS = ["website", "chatbot", "voice", "crm", "reviews", "ordering", "campaigns", "payments", "content", "content_social", "content_google_posts", "content_articles", "content_areas", "content_search_results"] as const;
 export type ModuleFlag = (typeof MODULE_FLAGS)[number];
 export type ModuleFlags = Record<ModuleFlag, boolean>;
 
@@ -31,7 +31,7 @@ export interface VerticalPreset {
   features: Feature[];
 }
 
-const base: ModuleFlags = { website: true, chatbot: true, voice: true, crm: true, reviews: true, ordering: false, campaigns: false, payments: false, content: false, content_social: false, content_google_posts: false, content_articles: false, content_areas: false };
+const base: ModuleFlags = { website: true, chatbot: true, voice: true, crm: true, reviews: true, ordering: false, campaigns: false, payments: false, content: false, content_social: false, content_google_posts: false, content_articles: false, content_areas: false, content_search_results: false };
 const shop: ModuleFlags = { ...base, ordering: true, payments: true };
 
 /** Adding a vertical means adding an entry here. Nothing else in the code may branch on the vertical's name. */
