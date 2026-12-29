@@ -41,7 +41,7 @@ beforeAll(async () => {
   const codes = new Map<string, string>();
   vi.spyOn(console, "log").mockImplementation((l: unknown) => { const m = /code for (\S+): (\d{6})/.exec(String(l)); if (m) codes.set(m[1]!, m[2]!); });
   db = await openDb(); (globalThis as unknown as { __accelsmbDb: Promise<Db> }).__accelsmbDb = Promise.resolve(db);
-  await migrate(db, join(import.meta.dirname, "../../../packages/db/migrations")); await seedSample(db); expect(await seedShowcase(db)).toBe(7); expect(await seedShowcase(db)).toBe(0);
+  await migrate(db, join(import.meta.dirname, "../../../packages/db/migrations")); await seedSample(db); expect(await seedShowcase(db)).toBe(8); expect(await seedShowcase(db)).toBe(0);
   await sql("update tenants set profile = jsonb_set(profile, '{hours}', (select jsonb_object_agg(d, '{\"open\":\"00:00\",\"close\":\"23:59\"}'::jsonb) from unnest(array['mon','tue','wed','thu','fri','sat','sun']) d))");
   for (const t of await sql<{ id: string; slug: string }>("select id, slug from tenants")) T[t.slug.slice(5)] = t.id;
   for (const p of [ADMIN, FOOD, BRANCH, SALON, SWEETS, PHARMA, CLINIC, GYM, COACH, LAB, GROCER]) { await call("POST", "/auth/code", { body: { phone: p } }); tokens[p] = (await ok<{ token: string }>(call("POST", "/auth/verify", { body: { phone: p, code: codes.get(p), client: "mobile" } }))).token; }
@@ -290,7 +290,7 @@ describe("reports, outlets and the agency (ANA-02 to ANA-04, FC-09 to FC-11, ADM
     await post(BRANCH, "biryani", "/cash-close", { countedPaise: 10_000 }); await refused(call("POST", at("biryani", "/cash-close"), { as: BRANCH, body: { countedPaise: 1 } }), 409, "taken"); await post(BRANCH, "biryani", "/clock", { on: false }); expect((await get<StaffDay>(BRANCH, "biryani", "/staff-day")).onDuty).toBe(false);
   });
   it("shows costs and prospects to the agency alone", async () => {
-    expect((await ok<EconomicsRow[]>(call("GET", "/economics", { as: ADMIN }))).length).toBe(10); for (const path of ["/economics", "/prospects", "/prospects/export"]) await refused(call("GET", path, { as: FOOD }), 403);
+    expect((await ok<EconomicsRow[]>(call("GET", "/economics", { as: ADMIN }))).length).toBe(11); for (const path of ["/economics", "/prospects", "/prospects/export"]) await refused(call("GET", path, { as: FOOD }), 403);
     expect(await ok(call("POST", "/prospects/import", { as: ADMIN, body: { csv: 'name,phone,city\n"Sen, Sons & Co",9830099887,Kolkata\n=cmd,,Kolkata' } }))).toMatchObject({ added: 2 }); expect(await (await call("GET", "/prospects/export", { as: ADMIN })).text()).toContain("'=cmd");
     expect(await ok(call("POST", "/prospects/search", { as: ADMIN, body: { query: "salons in Kolkata" } }))).toEqual({ ready: false, places: [] });
     await ok(call("PUT", "/agency", { as: ADMIN, body: { name: "Sample Agency", color: "#112233", supportPhone: "", showCredit: true } })); await refused(call("PUT", "/agency", { as: FOOD, body: {} }), 403);

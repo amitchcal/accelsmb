@@ -40,7 +40,7 @@ export function SettingsForm({ tenant: t }: { tenant: TenantDetail }) {
 export function ProfileForm({ id, profile: p0 }: { id: string; profile: BusinessProfile }) {
   const { busy, note, run } = useAction();
   const [hours, setHours] = useState(p0.hours);
-  const text = (name: Exclude<keyof BusinessProfile, "hours" | "socialLinks">, label: string, type = "text") => <Field label={label}>{(p) => <input {...p} name={name} type={type} defaultValue={p0[name]} />}</Field>;
+  const text = (name: Exclude<keyof BusinessProfile, "hours" | "socialLinks" | "registrations">, label: string, type = "text") => <Field label={label}>{(p) => <input {...p} name={name} type={type} defaultValue={p0[name]} />}</Field>;
   return (
     <form className="panel grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); void run(() => api.saveProfile(id, { ...f, hours, socialLinks: String(f.social).split(/\s+/).filter(Boolean) })); }}>
       <div><h2 className="text-xl font-bold">Business profile</h2><p className="text-muted">The website, chatbot and voice agent all answer from this.</p></div>

@@ -1,7 +1,7 @@
 // Plays the part of WhatsApp, the phone line, a lead website, a till and the clock, for a site started with "npm run practice".
 import { createHmac, randomUUID } from "node:crypto";
 const SITE = "http://localhost:3000/api/v1", KEY = "practice-only";
-const SHOPS = ["biryani", "clinic", "coaching", "grocer", "gym", "lab", "pharmacy", "restaurant", "salon", "sweets"];
+const SHOPS = ["biryani", "clinic", "coaching", "finance", "grocer", "gym", "lab", "pharmacy", "restaurant", "salon", "sweets"];
 const help = `
   npm run event -- say biryani 9830000001 "What is the price of Chicken Biryani?"     a WhatsApp message from a customer
   npm run event -- missed biryani 9830000002                                         a call nobody answered

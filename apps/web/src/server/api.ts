@@ -1,5 +1,6 @@
 import {
   addFoundSchema, askSwitchSchema, baselineSchema, detailsSchema, finderSchema, mailboxSchema, organisationSchema, outreachMoveSchema, outreachSchema, prospectAuditSchema, searchCheckSchema, touchSchema, updateOrganisationSchema, visitSchema, warmupSchema,
+  applicationSchema, holdingSchema, registrationsSchema, updateApplicationSchema,
   agencySchema, answerRequestSchema, batchSchema, billAnswerSchema, billPaidSchema, billSchema, bookSchema, callRequestSchema, campaignSchema, cashSchema, clubSchema, connectionSchema, consentSchema, couponSchema, decideSchema, enquirySchema, enrolSchema, googlePlaceSchema, googlePostSchema, googleReplySchema, growthSchema, guardianSchema, incomingLeadSchema, linkSchema, membershipSchema, moveAppointmentSchema, onSchema, openReportSchema, progressSchema, prospectCsvSchema, prospectSchema, prospectSearchSchema, publishPostSchema, recountSchema, redeemSchema, reportFileSchema, requestSchema, resourceSchema, reviewFileSchema, segmentSchema, sequenceSchema, slotsSchema, tokenSchema, updateProspectSchema, uploadSchema,
   contentPhotoSchema, contentSchema, contentSettingsSchema, copyContentSchema, dropPhotoSchema, readContentSchema, sharePhotoSchema, decideContentSchema, openContentSchema, postedSchema, updateContentSchema,
   acceptingSchema, assignSchema, confirmOrderSchema, moveOrderSchema, orderTokenSchema, orderingSchema, outletSchema, paidSchema, paymentKeysSchema, placeOrderSchema, quoteSchema, riderDeliverSchema, riderPlaceSchema, riderSchema, brandSchema, can, canAccessTenant, catalogItemSchema, chatContactSchema, chatSendSchema, chatSyncSchema, createLeadSchema, faqsSchema, mediaSchema, modeSchema, rateSchema, staffReplySchema, updateLeadSchema, createStaffSchema, createTenantSchema, localeSchema, profileSchema, pushSubscriptionSchema, requestCodeSchema,
@@ -11,6 +12,7 @@ import { getDb } from "./db";
 import { HttpError, forbidden, notFound } from "./errors";
 import { pushToUser, subscribe } from "./push";
 import { runAudit } from "./audit";
+import * as advisor from "./advisor";
 import * as agency from "./agency";
 import * as batches from "./batches";
 import * as bills from "./bills";
@@ -193,6 +195,16 @@ export const ROUTES: Route[] = [
   route("POST", "/tenants/:tenant/bills", "bills.manage", billSchema, ({ who, params, body }) => bills.createBill(who, params.tenant!, body)),
   route("POST", "/tenants/:tenant/bills/:bill/paid", "bills.manage", billPaidSchema, ({ who, params, body }) => bills.markPaid(who, params.tenant!, params.bill!, body.how)),
   route("POST", "/tenants/:tenant/bills/:bill/cancel", "bills.manage", null, ({ who, params }) => bills.cancelBill(who, params.tenant!, params.bill!)),
+  route("GET", "/tenants/:tenant/holdings", "holdings.use", null, ({ who, params }) => advisor.listHoldings(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/holdings", "holdings.use", holdingSchema, ({ who, params, body }) => advisor.addHolding(who, params.tenant!, body)),
+  route("PUT", "/tenants/:tenant/holdings/:holding", "holdings.use", holdingSchema, ({ who, params, body }) => advisor.saveHolding(who, params.tenant!, params.holding!, body)),
+  route("POST", "/tenants/:tenant/holdings/:holding/close", "holdings.use", null, ({ who, params }) => advisor.closeHolding(who, params.tenant!, params.holding!)),
+  route("POST", "/tenants/:tenant/holdings/:holding/done", "holdings.use", null, ({ who, params }) => advisor.dueDone(who, params.tenant!, params.holding!)),
+  route("GET", "/tenants/:tenant/applications", "crm.use", null, ({ who, params }) => advisor.listApplications(who, params.tenant!)),
+  route("POST", "/tenants/:tenant/applications", "crm.use", applicationSchema, ({ who, params, body }) => advisor.addApplication(who, params.tenant!, body)),
+  route("PATCH", "/tenants/:tenant/applications/:application", "crm.use", updateApplicationSchema, ({ who, params, body }) => advisor.updateApplication(who, params.tenant!, params.application!, body)),
+  route("GET", "/tenants/:tenant/registrations", "profile.view", null, ({ who, params }) => advisor.getRegistrations(who, params.tenant!)),
+  route("PUT", "/tenants/:tenant/registrations", "profile.edit", registrationsSchema, ({ who, params, body }) => advisor.saveRegistrations(who, params.tenant!, body)),
   route("GET", "/tenants/:tenant/members", "crm.use", null, ({ who, params }) => members.listMembers(who, params.tenant!)),
   route("POST", "/tenants/:tenant/members", "bills.manage", membershipSchema, ({ who, params, body }) => bills.startMembership(who, params.tenant!, body)),
   route("POST", "/tenants/:tenant/leads/:lead/checkin", "crm.use", null, ({ who, params }) => members.checkIn(who, params.tenant!, params.lead!)),

@@ -9,7 +9,7 @@ const shop = (tenantId: string) => ({ role: "operator" as const, tenantId });
 const REACH = ["site_visits", "search_checks", "baselines", "organisations", "organisation_touches", "outreach_settings", "outreach_campaigns", "outreach_members", "outreach_mails"];
 const admin = { role: "agency_admin" as const, tenantId: null };
 const TENANT_TABLES = ["nodes", "catalog_items", "node_inventory", "leads_crm", "knowledge_chunks", "orders", "fulfillments", "order_events", "push_subscriptions", "tenant_users", "faqs", "media", "conversations", "messages", "calls", "followups", "reviews", "daily_briefs", "site_audits", "payments", "riders",
-  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes", "content_items", "content_photos", "content_visits", "content_photo_asks", "content_settings", "search_results", ...REACH];
+  "source_links", "coupons", "reward_ledger", "campaigns", "campaign_recipients", "sequences", "sequence_enrolments", "emails", "nudges", "change_requests", "resources", "appointments", "memberships", "checkins", "progress_notes", "bills", "stock_batches", "customer_files", "connections", "google_reviews", "google_posts", "pos_sales", "reports", "call_requests", "shifts", "cash_closes", "holdings", "applications", "content_items", "content_photos", "content_visits", "content_photo_asks", "content_settings", "search_results", ...REACH];
 // These may be added to but not rewritten, so an update is refused outright.
 const FIXED = ["daily_briefs", "site_audits", "reward_ledger", "reports", "pos_sales", "cash_closes", "checkins", "progress_notes", "search_checks", "organisation_touches"];
 
@@ -57,6 +57,8 @@ beforeAll(async () => {
       const res = await add("insert into resources (tenant_id,node_id,name,kind) values ($1,$2,'x','appointment')", [n!.id]);
       await add("insert into appointments (tenant_id,node_id,resource_id,day,name,phone,token) values ($1,$2,$3,'2026-01-01','x','x',gen_random_uuid()::text)", [n!.id, res]);
       await add("insert into memberships (tenant_id,lead_id,plan,price_paise,months,starts_on,expires_on) values ($1,$2,'x',1,1,'2026-01-01','2026-02-01')", [l!.id]);
+      await add("insert into holdings (tenant_id,lead_id,category,product) values ($1,$2,'loans','x')", [l!.id]);
+      await add("insert into applications (tenant_id,lead_id,category,product) values ($1,$2,'loans','x')", [l!.id]);
       await add("insert into checkins (tenant_id,lead_id,day) values ($1,$2,'2026-01-01')", [l!.id]);
       await add("insert into progress_notes (tenant_id,lead_id,title) values ($1,$2,'x')", [l!.id]);
       await add("insert into bills (tenant_id,kind,title,total_paise,token) values ($1,'invoice','x',1,gen_random_uuid()::text)");
@@ -116,7 +118,7 @@ describe("each client's data is separate", () => {
     await db.system((tx) => tx.query("insert into prospect_audits (prospect_id, token, answers) select id, 'x', '{}' from prospects limit 1"));
     for (const t of ["prospects", "agency_settings", "quota_alerts", "prospect_audits"]) { expect(await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`)), t).toHaveLength(0); expect((await db.as(admin, (tx) => tx.query(`select 1 from ${t}`))).length, t).toBeGreaterThan(0); }
   });
-  it.each([...REACH, "reports", "daily_briefs"])("%s: closed to the person in the shop, open to the owner (OWN-01)", async (t) => {
+  it.each([...REACH, "reports", "daily_briefs", "holdings"])("%s: closed to the person in the shop, open to the owner (OWN-01)", async (t) => {
     expect(await db.as(shop(a), (tx) => tx.query(`select 1 from ${t}`))).toHaveLength(0);
     expect((await db.as(op(a), (tx) => tx.query(`select 1 from ${t}`))).length).toBeGreaterThan(0);
   });

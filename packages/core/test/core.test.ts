@@ -31,7 +31,7 @@ describe("money, phones and quota", () => {
 
 describe("configuration", () => {
   it("rejects reserved and malformed web addresses", () => { for (const s of ["admin", "api", "a", "-x-", "a b"]) expect(slugSchema.safeParse(s).success).toBe(false); });
-  it("has a preset for every vertical in the blueprint", () => expect(Object.keys(VERTICAL_PRESETS)).toHaveLength(10));
+  it("has a preset for every vertical: ten in the blueprint, and financial services", () => expect(Object.keys(VERTICAL_PRESETS)).toHaveLength(11));
   it("rejects a client without a valid owner phone", () => expect(createTenantSchema.safeParse({ name: "Ab", slug: "ab", vertical: "gym", ownerName: "Ab", ownerPhone: "1" }).success).toBe(false));
   it("translates every message into every language (PLT-02)", () => { for (const k of MESSAGE_KEYS) for (const l of LOCALES) expect(translate(l, k).length).toBeGreaterThan(1); });
   it("uses the right script", () => { expect(translate("hi", "stock")).toMatch(/[\u0900-\u097F]/); expect(translate("bn", "stock")).toMatch(/[\u0980-\u09FF]/); });

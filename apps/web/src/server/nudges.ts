@@ -1,4 +1,4 @@
-import { WA_TEMPLATES, addDays, atIst, formatPaise, istDay, istTime, type TemplateName } from "@accelsmb/core";
+import { REMIND_DAYS, WA_TEMPLATES, addDays, atIst, formatPaise, istDay, istTime, nextDue, translate, type DueKind, type Locale, type TemplateName } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import { addTemplate, deliver } from "./chat";
 import { as, tenantOf } from "./common";
@@ -66,6 +66,15 @@ export async function planNudges(tenantId: string, now = new Date()): Promise<nu
       `select m.lead_id as "leadId", $2::date - greatest(max(m.starts_on), max(c.day)) as days, greatest(max(m.starts_on), max(c.day))::text as last from memberships m left join checkins c on c.lead_id = m.lead_id
        where m.tenant_id = $1 and m.status = 'active' and $2::date between m.starts_on and m.expires_on group by m.lead_id having $2::date - greatest(max(m.starts_on), max(c.day)) between $3 and $3 + 2 limit 500`, [tenantId, today, t.growth.absentDays]))
       await plan({ leadId: r.leadId, kind: "absent", ref: `absent:${r.leadId}:${r.last}`, template: "accelsmb_absent", params: [t.name, String(r.days)] });
+    if (t.features.includes("dues")) {
+      // An instalment is taken by the bank, so its date moves on by itself. A renewal or a maturity stays until somebody marks it done.
+      for (const h of await tx.query<{ id: string; first: string; due: string; every: number }>("select id, first_due_on::text as first, due_on::text as due, every_months as every from holdings where tenant_id = $1 and status = 'active' and due_kind in ('sip','emi') and every_months > 0 and due_on < $2::date for update", [tenantId, today]))
+        await tx.query("update holdings set due_on = $3::date, updated_at = now() where tenant_id = $1 and id = $2", [tenantId, h.id, nextDue(h.first, h.every, addDays(today, -1))]);
+      for (const [kind, days] of Object.entries(REMIND_DAYS) as [DueKind, number[]][]) for (const r of await tx.query<Row & { id: string; member: string; product: string; ending: string; day: string; shown: string; left: number; locale: Locale }>(
+        `select h.lead_id as "leadId", h.id, h.member, h.product, h.number_ending as ending, h.due_on::text as day, to_char(h.due_on, 'DD Mon YYYY') as shown, (h.due_on - $2::date) as left, coalesce(l.locale, $5) as locale from holdings h join leads_crm l on l.id = h.lead_id
+         where h.tenant_id = $1 and h.status = 'active' and h.due_kind = $3 and (h.due_on - $2::date) = any($4::int[]) and l.phone is not null and l.whatsapp_consent_at is not null and not l.opted_out limit 500`, [tenantId, today, kind, days, t.locale]))
+        await plan({ leadId: r.leadId, kind: "due", ref: `due:${r.id}:${r.day}:${r.left}`, template: "accelsmb_due", params: [t.name, `${r.product}${r.ending ? ` (${translate(r.locale, "ending")} ${r.ending})` : ""}${r.member ? `, ${r.member}` : ""}: ${translate(r.locale, `dk_${kind}`)}`, r.shown] });
+    }
     if (t.modules.ordering && t.features.includes("refills")) for (const r of await tx.query<Row & { orderId: string; itemId: string; name: string }>(
       // Three days before the usual pack runs out, unless it was bought again since.
       `select o.lead_id as "leadId", o.id as "orderId", c.id as "itemId", c.name from orders o cross join lateral jsonb_array_elements(o.items) i join catalog_items c on c.tenant_id = o.tenant_id and c.id = (i->>'id')::uuid

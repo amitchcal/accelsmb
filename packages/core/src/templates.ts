@@ -103,6 +103,10 @@ export const WA_TEMPLATES = {
     en: "{{1}}: your plan {{2}} ends on {{3}}. Renew it here: {{4}} Thank you.",
     hi: "{{1}}: आपका प्लान {{2}} {{3}} को खत्म होगा। यहाँ रिन्यू करें: {{4}} धन्यवाद।",
     bn: "{{1}}: আপনার প্ল্যান {{2}} {{3}} তারিখে শেষ হবে। এখানে রিনিউ করুন: {{4}} ধন্যবাদ।" } },
+  accelsmb_due: { category: "utility", text: {
+    en: "{{1}}: a reminder. {{2}} is due on {{3}}. Write here if you need help. To stop these messages, reply STOP.",
+    hi: "{{1}}: याद दिला रहे हैं। {{2}} की तारीख {{3}} है। मदद चाहिए तो यहीं लिखें। संदेश बंद करने के लिए STOP लिखें।",
+    bn: "{{1}}: মনে করিয়ে দিচ্ছি। {{2}}, তারিখ {{3}}। সাহায্য লাগলে এখানে লিখুন। বার্তা বন্ধ করতে STOP লিখুন।" } },
   accelsmb_booking: { category: "utility", text: {
     en: "{{1}}: your booking for {{2}} is confirmed, {{3}}. See or cancel it here: {{4}} Thank you.",
     hi: "{{1}}: {{2}} के लिए आपकी बुकिंग पक्की है, {{3}}। यहाँ देखें या रद्द करें: {{4}} धन्यवाद।",

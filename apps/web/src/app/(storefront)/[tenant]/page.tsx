@@ -57,7 +57,7 @@ export default async function SiteHome({ params }: Props) {
           <div className="gap-x-14 md:columns-2">{groups.map(([category, items]) => (
             <div key={category} className="mb-9 break-inside-avoid"><h3 className="mb-2 text-2xl font-bold">{category}</h3>
               <ul className="grid gap-3">{items.map((i) => (
-                <li key={i.id}><div className="flex items-end gap-2 text-lg"><span className={i.inStock ? "" : "text-muted"}>{i.name}</span><span className="leader" aria-hidden /><span className="font-semibold tabular-nums">{i.pricePaise ? formatPaise(i.pricePaise) : t("askPrice")}</span></div>
+                <li key={i.id}><div className="flex items-end gap-2 text-lg"><span className={i.inStock ? "" : "text-muted"}>{i.name}</span><span className="leader" aria-hidden /><span className="font-semibold tabular-nums">{i.pricePaise ? formatPaise(i.pricePaise) : t(s.features.includes("products") ? "askUs" : "askPrice")}</span></div>
                   {!!i.attributes.options?.length && <p className="tabular-nums">{i.attributes.options.map((o) => `${o.label} ${formatPaise(o.pricePaise)}`).join(", ")}</p>}
                   {i.description && <p className="max-w-prose text-muted">{i.description}</p>}{!i.inStock && <p className="font-semibold text-bad">{t("unavailable")}</p>}</li>))}</ul></div>))}</div></section>}
         {(p.about || photos.length > 0) && <div className="grid gap-10">

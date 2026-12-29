@@ -1,4 +1,4 @@
-import { WA_TEMPLATES, customerText, detectLocale, followupTimes, isStop, renderTemplate, templateLocale, type Locale, type TemplateName } from "@accelsmb/core";
+import { WA_TEMPLATES, asksForAdvice, customerText, detectLocale, followupTimes, isStop, renderTemplate, templateLocale, type FeatureChanges, type Locale, type ModuleFlags, type TemplateName, type Vertical } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import { after } from "next/server";
 import { alertBusiness } from "./alerts";
@@ -9,6 +9,7 @@ import { sendInstagram } from "./incoming";
 import { findFacts } from "./knowledge";
 import { getLlm, type Turn } from "./llm";
 import { attribute, codeInText } from "./sources";
+import { withSwitches } from "./switches";
 import { COST, bot, recordUsage, recordWhatsApp } from "./usage";
 import { fetchMedia, sendWhatsApp, type TemplateRef } from "./whatsapp";
 
@@ -134,10 +135,11 @@ export async function deliver(tenantId: string, messageId: string): Promise<void
 export async function answer(tenantId: string, conversationId: string): Promise<void> {
   const db = await getDb(), who = bot(tenantId);
   // The minute's claim stops two workers answering at once, and lets another try if this one dies.
-  const c = await db.as(who, async (tx) => (await tx.query<{ seen: string; business: string; locale: Locale }>(
+  const c = await db.as(who, async (tx) => (await tx.query<{ seen: string; business: string; locale: Locale; vertical: Vertical; modules: Partial<ModuleFlags>; changes: FeatureChanges }>(
     `update conversations c set reply_due_at = clock_timestamp() + interval '60 seconds' from tenants t where c.tenant_id = $1 and c.id = $2 and c.mode = 'ai' and c.reply_due_at <= clock_timestamp() and t.id = c.tenant_id
-     returning c.last_customer_at::text as seen, t.name as business, coalesce((select locale from leads_crm l where l.id = c.lead_id), t.default_locale) as locale`, [tenantId, conversationId]))[0]);
+     returning c.last_customer_at::text as seen, t.name as business, t.vertical, t.modules, t.features as changes, coalesce((select locale from leads_crm l where l.id = c.lead_id), t.default_locale) as locale`, [tenantId, conversationId]))[0]);
   if (!c) return;
+  const careful = withSwitches(c).features.includes("careful_chat");
   const llm = getLlm();
   let out: { reply: string; handoff: boolean; summary: string; locale: Locale } = { reply: customerText(c.locale, "handoff"), handoff: true, summary: "The AI could not answer.\nRead the chat and reply.", locale: c.locale };
   let tokensIn = 0, tokensOut = 0;
@@ -153,8 +155,13 @@ export async function answer(tenantId: string, conversationId: string): Promise<
     while (turns[0]?.from === "business") turns.shift();
     const question = turns.filter((t) => t.from === "customer").slice(-2).map((t) => t.text).join("\n");
     if (!question) throw new Error("There is nothing to read");
-    const a = await llm.answer({ business: c.business, facts: await findFacts(tenantId, question, llm), turns, fallback: c.locale });
-    tokensIn += a.tokensIn; tokensOut += a.tokensOut; out = a.value;
+    // Which product to buy, and what it will earn, is never answered by a machine (FIN-05). Everything written since our last reply counts.
+    const since = turns.slice(turns.findLastIndex((x) => x.from === "business") + 1).map((x) => x.text), advice = careful && since.find(asksForAdvice);
+    if (advice) { const locale = detectLocale(advice, c.locale); out = { reply: customerText(locale, "adviceForPerson"), handoff: true, summary: `Asks for advice: "${advice.slice(0, 160)}".\nReply or call. The assistant gave no opinion.`, locale }; }
+    else {
+      const a = await llm.answer({ business: c.business, facts: await findFacts(tenantId, question, llm), turns, fallback: c.locale });
+      tokensIn += a.tokensIn; tokensOut += a.tokensOut; out = a.value;
+    }
   } catch (e) { console.error("AI reply failed", (e as Error).message); }
   if (tokensIn) await recordUsage(tenantId, "llm_tokens", tokensIn + tokensOut, COST.llm(tokensIn, tokensOut));
 

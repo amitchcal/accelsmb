@@ -1,5 +1,6 @@
 import type { MessageStatus } from "./api.ts";
 import { LOCALES, type Locale } from "./domain.ts";
+import { ADVISOR_TEXTS } from "./i18n-advisor.ts";
 import { TOOL_TEXTS } from "./i18n-tools.ts";
 import { REACH_TEXTS } from "./i18n-reach.ts";
 import { SWITCH_TEXTS } from "./i18n-switches.ts";
@@ -10,6 +11,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { en: "English", hi: "हि
 const T = {
   ...TOOL_TEXTS,
   ...SWITCH_TEXTS,
+  ...ADVISOR_TEXTS,
   ...REACH_TEXTS,
   signIn: ["Sign in", "साइन इन करें", "সাইন ইন করুন", "Sign in karein"],
   phone: ["Mobile number", "मोबाइल नंबर", "মোবাইল নম্বর", "Mobile number"],

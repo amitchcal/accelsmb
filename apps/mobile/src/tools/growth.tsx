@@ -14,10 +14,10 @@ export function Growth() {
   return (
     <Page tool={tool}>{data && <><Text style={s.muted}>{t("growthHelp")}</Text>
       {!edit ? <Button quiet label={t("editBefore")} onPress={() => setEdit(true)} /> : <><Text style={s.muted}>{t("leaveUnknown")}</Text><Form busy={busy} submit={t("save")} close={() => setEdit(false)}
-        ask={FIGURES.flatMap((f): Ask[] => [{ key: `b_${f}`, label: `${t(`fig_${f}`)}: ${t("beforeStart")}`, kind: "number", optional: true, value: asTyped(f, data.before[f]) }, { key: `g_${f}`, label: `${t(`fig_${f}`)}: ${t("target")}`, kind: "number", optional: true, value: asTyped(f, data.targets[f]) }])}
+        ask={data.shown.flatMap((f): Ask[] => [{ key: `b_${f}`, label: `${t(`fig_${f}`)}: ${t("beforeStart")}`, kind: "number", optional: true, value: asTyped(f, data.before[f]) }, { key: `g_${f}`, label: `${t(`fig_${f}`)}: ${t("target")}`, kind: "number", optional: true, value: asTyped(f, data.targets[f]) }])}
         onSubmit={async (v) => { if (await run(() => api.saveBaseline(id, { figures: read(v, "b_"), targets: read(v, "g_") }))) setEdit(false); }} /></>}
       {!Object.keys(data.before).length && !edit && <Empty>{t("noBefore")}</Empty>}
-      {FIGURES.map((f) => { const was = data.before[f], is = full?.figures[f], up = was === undefined || is === undefined ? 0 : better(f, was, is); return (
+      {data.shown.map((f) => { const was = data.before[f], is = full?.figures[f], up = was === undefined || is === undefined ? 0 : better(f, was, is); return (
         <Card key={f}><Text style={s.strong}>{t(`fig_${f}`)}</Text><Row a={t("beforeStart")} b={figureText(f, was)} /><View style={{ flexDirection: "row", justifyContent: "space-between", gap: 16 }}><Text style={[s.text, { flexShrink: 1 }]}>{t("fullMonth")}</Text><Text style={[s.strong, { color: up > 0 ? C.brand : up < 0 ? C.bad : C.ink }]}>{figureText(f, is)}</Text></View><Row a={`${t("thisMonth")}, ${t("soFar")}`} b={figureText(f, now?.figures[f])} /><Row a={t("target")} b={figureText(f, data.targets[f])} /></Card>); })}
       {!full && <Text style={s.muted}>{t("noFullMonth")}</Text>}
       <Head>{t("funnelTitle")}</Head><Card>{(["visits", "enquiries", "customers", "repeat"] as const).map((k) => <Row key={k} a={t(`fu_${k}`)} b={data.funnel[k].toLocaleString("en-IN")} strong />)}</Card>

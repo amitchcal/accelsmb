@@ -14,7 +14,7 @@ const BOOKABLE: SwitchKey[] = ["bookings", "queue", "tables", "home_visits", "tr
 /** The one list that says which feature an address belongs to: after /tenants/:tenant/ for staff, after /site/:site/ for customers. Any one of the features is enough. */
 const STAFF: Record<string, SwitchKey[]> = {
   leads: ["crm"], "call-requests": ["voice"], feedback: ["reviews"], orders: ["ordering"], riders: ["ordering"], links: ["links"], sources: ["insights", "links"], coupons: ["coupons"], campaigns: ["campaigns"], requests: ["support"], sequences: ["sequences"],
-  resources: BOOKABLE, appointments: BOOKABLE, bills: ["bills"], members: ["memberships"], batches: ["batches"], files: ["files"], google: ["google"], reports: ["insights"], "outlet-board": ["insights"], "before-after": ["insights"], baseline: ["insights"],
+  resources: BOOKABLE, appointments: BOOKABLE, bills: ["bills"], members: ["memberships"], batches: ["batches"], holdings: ["holdings"], applications: ["applications"], registrations: ["products"], files: ["files"], google: ["google"], reports: ["insights"], "outlet-board": ["insights"], "before-after": ["insights"], baseline: ["insights"],
   content: ["content"],
   "staff-day": ["staffday"], clock: ["staffday"], "cash-close": ["staffday"], discovery: ["discovery"], "search-checks": ["discovery"], organisations: ["corporate"], outreach: ["corporate"], "outreach-mailbox": ["corporate"],
 };

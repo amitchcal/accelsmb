@@ -50,21 +50,23 @@ export const home = (who: Principal): Promise<AppHome> => as(who, async (tx) => 
       (select count(*)::int from conversations where tenant_id = t.id and needs_human) as waiting,
       (select count(*)::int from reviews where tenant_id = t.id and ticket = 'open') as tickets,
       (select count(*)::int from appointments where tenant_id = t.id and day = ${today} and status in ('booked','arrived','serving')) as "bookingsToday",
+      (select count(*)::int from applications where tenant_id = t.id and stage not in ('completed','declined')) as "openApplications",
       exists (select 1 from shifts where tenant_id = t.id and user_id = $2 and ended_at is null) as "onDuty"
      from tenants t where t.id = $1`, [who.tenantId, who.userId]);
   // Sales and results are read only for people who may see them, so they never reach a shop phone at all.
   if (!can(who, "reports.view")) return { ...r!, business: null };
   const { briefData } = await import("./jobs"), { figuresFor, monthsBack } = await import("./before-after");
-  const [m, last] = monthsBack(2), [b] = await tx.query<{ before: Figures | null; started: string; offers: number; due: number; bills: number; owed: string; work: number; brief: { day: string; data: BriefData } | null }>(
+  const [m, last] = monthsBack(2), [b] = await tx.query<{ before: Figures | null; started: string; offers: number; due: number; soon: number; bills: number; owed: string; work: number; brief: { day: string; data: BriefData } | null }>(
     `select (select figures from baselines where tenant_id = $1) as before, (select (created_at at time zone 'Asia/Kolkata')::date::text from tenants where id = $1) as started,
       (select count(*)::int from campaigns where tenant_id = $1 and status = 'waiting') as offers,
       (select count(*)::int from organisations where tenant_id = $1 and next_on <= ${today} and not do_not_contact and stage not in ('won','lost')) as due,
+      (select count(*)::int from holdings where tenant_id = $1 and status = 'active' and due_on <= ${today} + 7) as soon,
       (select count(*)::int from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as bills,
       (select coalesce(sum(total_paise), 0) from bills where tenant_id = $1 and kind = 'invoice' and status = 'sent') as owed,
       (select count(*)::int from shifts where tenant_id = $1 and ended_at is null) as work,
       (select json_build_object('day', day, 'data', data) from daily_briefs where tenant_id = $1 order by day desc limit 1) as brief`, [who.tenantId]);
   // A month that had already begun when the business joined is not a fair comparison, so it is left out.
-  return { ...r!, business: { today: await briefData(tx, who.tenantId), month: await figuresFor(tx, who.tenantId, m!.from, m!.to), lastMonth: last!.from >= b!.started ? await figuresFor(tx, who.tenantId, last!.from, last!.to) : {}, before: b!.before ?? {}, offersToApprove: b!.offers, followUpsDue: b!.due, unpaidBills: b!.bills, unpaidPaise: Number(b!.owed), atWork: b!.work, brief: b!.brief } };
+  return { ...r!, business: { today: await briefData(tx, who.tenantId), month: await figuresFor(tx, who.tenantId, m!.from, m!.to), lastMonth: last!.from >= b!.started ? await figuresFor(tx, who.tenantId, last!.from, last!.to) : {}, before: b!.before ?? {}, offersToApprove: b!.offers, followUpsDue: b!.due, duesSoon: b!.soon, unpaidBills: b!.bills, unpaidPaise: Number(b!.owed), atWork: b!.work, brief: b!.brief } };
 });
 
 export const health = (who: Principal): Promise<TenantHealth[]> => as(who, async (tx) => {
@@ -116,7 +118,7 @@ export const updateTenant = (who: Principal, id: string, v: In<typeof updateTena
 });
 
 export const saveProfile = (who: Principal, id: string, v: In<typeof profileSchema>) => as(who, async (tx) => {
-  if (!(await tx.query("update tenants set profile = $2, updated_at = now() where id = $1 returning id", [id, JSON.stringify(v)])).length) throw notFound();
+  if (!(await tx.query(`update tenants set profile = $2::jsonb || jsonb_build_object('registrations', coalesce(profile->'registrations', '[]')), updated_at = now() where id = $1 returning id`, [id, JSON.stringify(v)])).length) throw notFound();
   await audit(tx, who, id, "tenant.profile_updated");
 });
 

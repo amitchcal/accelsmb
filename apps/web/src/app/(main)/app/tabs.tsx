@@ -1,8 +1,8 @@
 "use client";
-import { BadgePercent, Building2, CalendarDays, ChartColumn, Clock, Contact, House, IdCard, Image, Layers, LifeBuoy, ListOrdered, Megaphone, MessagesSquare, Newspaper, Package, QrCode, ReceiptText, Settings, ShoppingBag, Search, SlidersHorizontal, Star, Store, TrendingUp, Users } from "lucide-react";
+import { BadgePercent, Building2, CalendarClock, CalendarDays, ChartColumn, ClipboardList, Clock, Contact, House, IdCard, Image, Layers, LifeBuoy, ListOrdered, Megaphone, MessagesSquare, Newspaper, Package, QrCode, ReceiptText, Settings, ShoppingBag, Search, SlidersHorizontal, Star, Store, ToggleRight, TrendingUp, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings, bookings: CalendarDays, members: IdCard, bills: ReceiptText, files: Image, batches: Layers, campaigns: Megaphone, content: Newspaper, coupons: BadgePercent, sequences: ListOrdered, links: QrCode, google: Store, reports: ChartColumn, day: Clock, support: LifeBuoy, growth: TrendingUp, discovery: Search, corporate: Building2, features: SlidersHorizontal };
+const ICONS = { home: House, orders: ShoppingBag, inbox: MessagesSquare, customers: Contact, stock: Package, feedback: Star, team: Users, settings: Settings, bookings: CalendarDays, members: IdCard, dues: CalendarClock, families: UsersRound, applications: ClipboardList, products: ToggleRight, bills: ReceiptText, files: Image, batches: Layers, campaigns: Megaphone, content: Newspaper, coupons: BadgePercent, sequences: ListOrdered, links: QrCode, google: Store, reports: ChartColumn, day: Clock, support: LifeBuoy, growth: TrendingUp, discovery: Search, corporate: Building2, features: SlidersHorizontal };
 export interface TabItem { href: string; icon: keyof typeof ICONS; label: string; wide?: boolean }
 export function Tabs({ tabs }: { tabs: TabItem[] }) {
   const path = usePathname();

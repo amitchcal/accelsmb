@@ -27,7 +27,7 @@ export const livePages = cache(async (s: Site): Promise<LivePage[]> => {
     const pages = rows.flatMap(({ live, ...r }): (LivePage & { idea: string })[] => {
       const service = live.area && servesArea(live.area, outlets, s.modules.ordering);
       if (!contentOn(s, partOf("website", r.kind)) || (r.kind === "area" && !service)) return [];
-      const locale = isLocale(live.locale) ? live.locale : s.locale, none = customerText(locale, "askPrice");
+      const locale = isLocale(live.locale) ? live.locale : s.locale, none = customerText(locale, s.features.includes("products") ? "askUs" : "askPrice");
       return [{ idea: r.idea, locale, versions: [], kind: r.kind, slug: r.slug, path: `/${r.kind === "area" ? "areas" : "articles"}/${r.slug}`, title: live.title, author: live.author, area: live.area, service, photo: r.photo, code: r.code, description: showPrices(live.description, items, none), body: showPrices(live.body, items, none), firstAt: new Date(r.firstAt).toISOString(), at: new Date(r.at).toISOString() }];
     });
     return pages.map(({ idea, ...p }) => ({ ...p, versions: pages.filter((x) => x.idea === idea).map((x) => ({ locale: x.locale, path: x.path })) }));

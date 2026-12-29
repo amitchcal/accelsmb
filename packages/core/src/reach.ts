@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ESTIMATE_FEATURES, SWITCH_KEYS, type SwitchKey } from "./switches.ts";
-import { domainText, type Feature, type Locale } from "./domain.ts";
+import { domainText, type Feature, type Locale, type ModuleFlags } from "./domain.ts";
 import { MEDIUMS, type Medium } from "./growth.ts";
 import { phoneSchema, profileSchema, type BusinessProfile } from "./schemas.ts";
 
@@ -74,11 +74,13 @@ export interface DiscoveryView {
 // ---- Before and after (GET-04)
 export const FIGURES = ["enquiries", "orders", "salesPaise", "missedCalls", "ratings"] as const;
 export type Figure = (typeof FIGURES)[number];
+/** Orders and sales mean nothing to a business that takes neither orders nor bills here. */
+export const figuresShown = (m: Partial<ModuleFlags> | null) => FIGURES.filter((f) => (f !== "orders" || m?.ordering) && (f !== "salesPaise" || m?.ordering || m?.bills));
 export type Figures = Partial<Record<Figure, number>>;
 const figures = z.object({ enquiries: count.optional(), orders: count.optional(), salesPaise: paise.optional(), missedCalls: count.optional(), ratings: count.optional() });
 export const baselineSchema = z.object({ figures: figures.default({}), targets: figures.default({}) });
 export interface GrowthView {
-  startedOn: string; before: Figures; targets: Figures; months: { month: string; complete: boolean; figures: Required<Figures> }[];
+  startedOn: string; /** The figures that mean something for this business. */ shown: Figure[]; before: Figures; targets: Figures; months: { month: string; complete: boolean; figures: Required<Figures> }[];
   funnel: { visits: number; enquiries: number; customers: number; repeat: number };
   sources: { medium: Medium | "unknown"; visits: number; enquiries: number; customers: number; salesPaise: number }[];
 }

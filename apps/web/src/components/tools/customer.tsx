@@ -1,22 +1,26 @@
 "use client";
 import { useState } from "react";
-import { dayText, formatPaise, timeText, when } from "@accelsmb/core";
+import { ApiError, dayText, formatPaise, timeText, when } from "@accelsmb/core";
 import { Switch, api } from "@/components/client";
+import { CustomerHoldings } from "./advisor";
 import { FormBox, Tag, Text, fileData, num, orNull, str, useTool, type Ctx } from "./kit";
 
+/** Points and calls have switches of their own. Without them the rest of the page still opens. */
+const ifOff = (e: unknown) => { if (e instanceof ApiError && e.code === "switched_off") return null; throw e; };
 /** Everything about one customer beyond chats, calls and orders. */
 export function CustomerTools({ ctx, leadId, hasPhone }: { ctx: Ctx; leadId: string; hasPhone: boolean }) {
-  const { t, data, note, busy, run } = useTool(ctx, async () => { const [x, r, calls] = await Promise.all([api.leadExtras(ctx.tenantId, leadId), api.rewards(ctx.tenantId, leadId), api.callRequests(ctx.tenantId)]); return { x, r, calls: calls.filter((c) => c.leadId === leadId) }; }, [ctx.tenantId, leadId]);
+  const { t, data, note, busy, run } = useTool(ctx, async () => { const [x, r, calls] = await Promise.all([api.leadExtras(ctx.tenantId, leadId), api.rewards(ctx.tenantId, leadId).catch(ifOff), api.callRequests(ctx.tenantId).catch(ifOff)]); return { x, r, calls: calls?.filter((c) => c.leadId === leadId) ?? null }; }, [ctx.tenantId, leadId]);
   const [code, setCode] = useState<string | null>(null), id = ctx.tenantId, has = (f: Ctx["features"][number]) => ctx.features.includes(f), head = "text-xl font-bold";
   if (!data) return <p role="status" className={note ? "font-semibold text-bad" : "text-muted"}>{note?.text ?? t("loading")}</p>;
   const { x, r } = data;
   return (
     <div className="grid gap-5"><p role="status" className={`font-semibold empty:hidden ${note?.ok ? "text-brand" : "text-bad"}`}>{note?.text}</p>
       {(x.medium || x.club || x.membership) && <p className="flex flex-wrap gap-2">{x.medium && <Tag>{t(`m_${x.medium}`)}{x.link && `, ${x.link}`}</Tag>}{x.club && <Tag tone="good">{t("lt_club")}</Tag>}{x.membership && <Tag tone={x.membership.daysLeft < 0 ? "bad" : x.membership.daysLeft <= 7 ? "wait" : "good"}>{x.membership.plan}, {x.membership.daysLeft < 0 ? t("ended") : `${t("validUntil")} ${dayText(x.membership.expiresOn, ctx.locale)}`}</Tag>}</p>}
-      <section className="panel grid gap-3 p-5"><h2 className={head}>{t("points")}: <span className="tabular-nums">{r.points}</span>{r.points > 0 && <span className="text-base font-normal text-muted"> ({formatPaise(r.valuePaise)})</span>}</h2>
+      {has("holdings") && ctx.caps.includes("holdings.use") && <CustomerHoldings ctx={ctx} leadId={leadId} />}
+      {r && <section className="panel grid gap-3 p-5"><h2 className={head}>{t("points")}: <span className="tabular-nums">{r.points}</span>{r.points > 0 && <span className="text-base font-normal text-muted"> ({formatPaise(r.valuePaise)})</span>}</h2>
         {r.points >= r.minRedeem && <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void run(async () => setCode((await api.redeem(id, leadId, num(f, "points"))).code)); }}><Text label={t("points")} name="points" type="number" min={r.minRedeem} max={r.points} value={r.points} /><button className="btn-main" disabled={busy}>{t("usePoints")}</button></form>}
         {code && <p className="rounded-lg bg-tint p-3 text-xl font-bold">{code}</p>}
-        <p className="break-all">{t("referralLink")}: <a href={r.referralUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">{r.referralUrl}</a>. {t("friendsJoined")}: {r.referred}</p></section>
+        <p className="break-all">{t("referralLink")}: <a href={r.referralUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">{r.referralUrl}</a>. {t("friendsJoined")}: {r.referred}</p></section>}
       {x.bookings.length > 0 && <section><h2 className={`mb-2 ${head}`}>{t("bookings")}</h2><ul className="panel divide-y divide-line">{x.bookings.map((b) => <li key={b.id} className="flex flex-wrap justify-between gap-3 p-4"><span>{b.what}, {dayText(b.day, ctx.locale)}{b.startsAt && `, ${timeText(b.startsAt, ctx.locale)}`}</span><strong>{t(`ap_${b.status}`)}</strong></li>)}</ul></section>}
       {x.bills.length > 0 && <section><h2 className={`mb-2 ${head}`}>{t("bills")}</h2><ul className="panel divide-y divide-line">{x.bills.map((b) => <li key={b.id} className="flex flex-wrap justify-between gap-3 p-4"><span>{t(`bill_${b.kind}`)} {b.number}, {b.title}</span><strong className="tabular-nums">{formatPaise(b.totalPaise)}, {t(`bs_${b.status}`)}</strong></li>)}</ul></section>}
       {x.files.length > 0 && <section><h2 className={`mb-2 ${head}`}>{t("files")}</h2><ul className="panel divide-y divide-line">{x.files.map((f) => <li key={f.id} className="flex justify-between gap-3 p-4"><a href={`/api/v1/tenants/${id}/files/${f.id}`} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">{t(`fk_${f.kind}`)}</a><span className="text-muted">{when(f.at, ctx.locale)}</span></li>)}</ul></section>}
@@ -28,7 +32,7 @@ export function CustomerTools({ ctx, leadId, hasPhone }: { ctx: Ctx; leadId: str
         <div className="flex items-center justify-between gap-3"><span>{t("callConsent")}</span><Switch on={x.callConsent} disabled={busy} label={t("callConsent")} onChange={(callConsent) => void run(() => api.setConsent(id, leadId, { callConsent }))} /></div>
         <div className="flex items-center justify-between gap-3"><span>{t("dnd")}</span><Switch on={x.dnd} disabled={busy} label={t("dnd")} onChange={(dnd) => void run(() => api.setConsent(id, leadId, { dnd }))} /></div>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void run(() => api.setConsent(id, leadId, { email: str(f, "email"), emailBasis: orNull(f, "basis") })); }}><Text label={t("email")} name="email" type="email" value={x.email ?? ""} required={false} /><Text label={t("emailBasis")} name="basis" value={x.emailBasis ?? ""} required={false} minLength={5} maxLength={200} /><button className="btn-quiet justify-self-start" disabled={busy}>{t("save")}</button></form></section>
-      {hasPhone && <section className="panel grid gap-3 p-5"><h2 className={head}>{t("scheduleCall")}</h2>{data.calls.map((c) => <p key={c.id} className="flex flex-wrap justify-between gap-3"><span>{c.purpose}</span><strong>{t(`cq_${c.status}`)}</strong></p>)}
+      {hasPhone && data.calls && <section className="panel grid gap-3 p-5"><h2 className={head}>{t("scheduleCall")}</h2>{data.calls.map((c) => <p key={c.id} className="flex flex-wrap justify-between gap-3"><span>{c.purpose}</span><strong>{t(`cq_${c.status}`)}</strong></p>)}
         {x.callConsent && !x.dnd ? <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget), form = e.currentTarget; void run(() => api.requestCall(id, { leadId, purpose: str(f, "purpose") })).then((ok) => { if (ok) form.reset(); }); }}><div className="min-w-0 flex-1 basis-60"><Text label={t("callPurpose")} name="purpose" minLength={5} maxLength={300} /></div><button className="btn-main" disabled={busy}>{t("call")}</button></form> : <p className="text-muted">{t("noCallAllowed")}</p>}</section>}
     </div>
   );

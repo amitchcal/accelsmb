@@ -15,7 +15,7 @@ export type InventoryMode = "toggle" | "counted";
 export type FulfillmentMode = "instant" | "slot" | "pickup" | "home_visit" | "appointment";
 
 /** What a kind of business needs beyond the common parts. Screens and rules look at these, never at the business type itself. */
-export const FEATURES = ["bookings", "queue", "tables", "home_visits", "trials", "memberships", "progress", "batches", "prescriptions", "lists", "reports", "doubts", "catering", "gifting", "bridal", "tests", "till", "preorder", "refills", "revisit"] as const;
+export const FEATURES = ["bookings", "queue", "tables", "home_visits", "trials", "memberships", "progress", "batches", "prescriptions", "lists", "reports", "doubts", "catering", "gifting", "bridal", "tests", "till", "preorder", "refills", "revisit", "products", "holdings", "dues", "applications", "careful_chat"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** One row of the blueprint's "Zero-Code Vertical Configuration Matrix". */
@@ -38,6 +38,9 @@ const shop: ModuleFlags = { ...base, ordering: true, payments: true };
 /** Shops that also cook or pack for offices and parties. */
 const party: ModuleFlags = { ...shop, corporate: true };
 
+/** Rebates and gifts for buying are not allowed in this trade, and nothing is sold on the website. */
+const advice: ModuleFlags = { ...base, coupons: false, club: false, bills: false, files: false, staffday: false, corporate: true };
+
 /** Adding a vertical means adding an entry here. Nothing else in the code may branch on the vertical's name. */
 export const VERTICAL_PRESETS = {
   food_chain: { label: "Food chain", schemaType: "Restaurant", searchWord: "restaurant", inventoryMode: "toggle", fulfillmentModes: ["instant", "pickup"], prepSlaMinutes: 45, orderAttachments: false, modules: party, features: ["catering", "till", "tables"] },
@@ -50,6 +53,7 @@ export const VERTICAL_PRESETS = {
   clinic: { label: "Clinic", schemaType: "MedicalClinic", searchWord: "doctor", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["queue", "bookings", "home_visits", "prescriptions", "revisit"] },
   coaching: { label: "Coaching institute", schemaType: "EducationalOrganization", searchWord: "coaching centre", inventoryMode: "toggle", fulfillmentModes: ["appointment"], prepSlaMinutes: null, orderAttachments: false, modules: base, features: ["trials", "bookings", "progress", "doubts", "memberships"] },
   lab: { label: "Clinical lab", schemaType: "MedicalClinic", searchWord: "blood test", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: true, modules: base, features: ["home_visits", "bookings", "tests", "prescriptions", "reports"] },
+  financial: { label: "Investments, insurance and loans", schemaType: "FinancialService", searchWord: "mutual fund and insurance agent", inventoryMode: "toggle", fulfillmentModes: ["appointment", "home_visit"], prepSlaMinutes: null, orderAttachments: false, modules: advice, features: ["bookings", "home_visits", "products", "holdings", "dues", "applications", "careful_chat"] },
 } satisfies Record<string, VerticalPreset>;
 export type Vertical = keyof typeof VERTICAL_PRESETS;
 export const VERTICALS = Object.keys(VERTICAL_PRESETS) as [Vertical, ...Vertical[]];

@@ -19,6 +19,9 @@ const T = {
   closed: ["Closed", "बंद", "বন্ধ", "Band"],
   unavailable: ["Not available today", "आज उपलब्ध नहीं", "আজ পাওয়া যাবে না", "Aaj available nahi"],
   askPrice: ["Ask for price", "कीमत पूछें", "দাম জানতে চান", "Price poochein"],
+  askUs: ["Ask us", "हमसे पूछें", "আমাদের জিজ্ঞাসা করুন", "Humse poochein"],
+  adviceForPerson: ["That is a question for a person, not for me. I have asked our team to reply to you here.", "इस सवाल का जवाब मैं नहीं, हमारी टीम का कोई व्यक्ति देगा। मैंने उनसे यहीं जवाब देने को कहा है।", "এই প্রশ্নের উত্তর আমি নয়, আমাদের টিমের একজন দেবেন। আমি তাঁদের এখানে উত্তর দিতে বলেছি।", "Is sawaal ka jawab main nahi, hamari team ka koi vyakti dega. Maine unse yahin jawab dene ko kaha hai."],
+  fundRisk: ["Mutual fund investments are subject to market risks, read all scheme related documents carefully.", "म्यूचुअल फंड निवेश बाज़ार जोखिमों के अधीन हैं, योजना से जुड़े सभी दस्तावेज़ ध्यान से पढ़ें।", "মিউচুয়াল ফান্ডে বিনিয়োগ বাজারগত ঝুঁকির অধীন, প্রকল্প সংক্রান্ত সব নথি মন দিয়ে পড়ুন।", "Mutual fund investments are subject to market risks, read all scheme related documents carefully."],
   privacy: ["Privacy", "निजता", "গোপনীয়তা", "Privacy"],
   terms: ["Terms", "शर्तें", "শর্তাবলি", "Terms"],
   chat: ["Chat with us", "हमसे चैट करें", "আমাদের সঙ্গে চ্যাট করুন", "Humse chat karein"],
@@ -144,7 +147,7 @@ export const isStop = (text: string) => /^\s*(stop|unsubscribe|band karo|बं�
 /** The whole message must mean yes. Used only while a cash order waits to be confirmed. */
 export const isYes = (text: string) => /^\s*(yes|y|ok|okay|confirm|haan|haan ji|ha|hyan|हाँ|हां|जी हाँ|হ্যাঁ|হ্যা)\s*[.!।]?\s*$/i.test(text);
 export const asksForHuman = (text: string) =>
-  /\b(human|real person|agent|manager|owner|complaint|complain|refund|insaan|shikayat|call me)\b|शिकायत|इंसान|मैनेजर|रिफंड|অভিযোগ|ম্যানেজার|মানুষের সঙ্গে|রিফান্ড/i.test(text);
+  /\b(human|real person|agent|manager|owner|complaint|complain|refund|insaan|shikayat|call me|(talk|speak) (to|with) (a |some|your )?(person|someone|somebody|one|staff|team)|kisi se baat)\b|शिकायत|इंसान|मैनेजर|रिफंड|অভিযোগ|ম্যানেজার|মানুষের সঙ্গে|রিফান্ড/i.test(text);
 
 const istParts = (at: Date) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((x) => [x.type, x.value]));

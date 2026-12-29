@@ -2,7 +2,7 @@ import { FEATURES, MODULE_FLAGS, VERTICAL_PRESETS, type Feature, type ModuleFlag
 
 /** Everything that can be switched on or off for one business. The names of modules and features never overlap, so one list of keys is enough. */
 export type SwitchKey = ModuleFlag | Feature;
-export type SwitchGroup = "found" | "content" | "talk" | "sell" | "visit" | "return" | "papers" | "run";
+export type SwitchGroup = "found" | "content" | "talk" | "sell" | "visit" | "return" | "advice" | "papers" | "run";
 export const SWITCH_GROUPS: { id: SwitchGroup; keys: SwitchKey[] }[] = [
   { id: "found", keys: ["website", "discovery", "corporate", "links", "google"] },
   { id: "content", keys: ["content", "content_social", "content_google_posts", "content_articles", "content_areas", "content_search_results"] },
@@ -10,6 +10,7 @@ export const SWITCH_GROUPS: { id: SwitchGroup; keys: SwitchKey[] }[] = [
   { id: "sell", keys: ["ordering", "payments", "bills", "till", "preorder", "catering", "gifting", "bridal", "tests"] },
   { id: "visit", keys: ["bookings", "queue", "tables", "home_visits", "trials", "memberships", "progress"] },
   { id: "return", keys: ["campaigns", "coupons", "sequences", "club", "refills", "revisit"] },
+  { id: "advice", keys: ["products", "holdings", "dues", "applications", "careful_chat"] },
   { id: "papers", keys: ["files", "lists", "prescriptions", "reports", "doubts"] },
   { id: "run", keys: ["insights", "staffday", "batches", "support"] },
 ];
@@ -19,6 +20,7 @@ export const SWITCH_NEEDS: Partial<Record<SwitchKey, SwitchKey>> = {
   preorder: "ordering", catering: "bills", gifting: "bills", bridal: "bills", tests: "bills",
   corporate: "crm", campaigns: "crm", sequences: "crm", club: "crm", refills: "crm", revisit: "crm", memberships: "crm", progress: "crm",
   content_social: "content", content_google_posts: "content", content_articles: "content", content_areas: "content", content_search_results: "content",
+  holdings: "crm", dues: "holdings", applications: "crm", careful_chat: "chatbot",
   lists: "files", prescriptions: "files", reports: "files", doubts: "files",
 };
 

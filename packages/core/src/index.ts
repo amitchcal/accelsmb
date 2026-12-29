@@ -17,3 +17,4 @@ export * from "./reach-api.ts";
 export * from "./content.ts";
 export * from "./health-claims.ts";
 export * from "./topics.ts";
+export * from "./advisor.ts";

@@ -18,9 +18,9 @@ export function Growth({ ctx }: { ctx: Ctx }) {
       {empty && !editing && <Empty>{t("noBefore")}</Empty>}
       {editing && <FormBox t={t} busy={busy} submit={t("save")} close={() => setEditing(false)} onSubmit={async (f) => { if (await run(() => api.saveBaseline(ctx.tenantId, { figures: readFigures(f, "b_"), targets: readFigures(f, "g_") }))) { setEditing(false); } }}>
         <p className="text-muted sm:col-span-2">{t("leaveUnknown")}</p>
-        {FIGURES.map((k) => <fieldset key={k} className="grid grid-cols-2 gap-3 sm:col-span-2"><legend className="mb-1 font-bold">{t(`fig_${k}`)}{k === "salesPaise" ? " (₹)" : ""}</legend>
+        {data.shown.map((k) => <fieldset key={k} className="grid grid-cols-2 gap-3 sm:col-span-2"><legend className="mb-1 font-bold">{t(`fig_${k}`)}{k === "salesPaise" ? " (₹)" : ""}</legend>
           {([["b_", "beforeStart", data.before], ["g_", "target", data.targets]] as const).map(([p, l, v]) => <Text key={p} name={`${p}${k}`} label={t(l)} type="number" min={0} step={k === "salesPaise" ? "0.01" : "1"} required={false} value={v[k] === undefined ? undefined : k === "salesPaise" ? v[k]! / 100 : v[k]} />)}</fieldset>)}</FormBox>}
-      <ul className="grid gap-3">{FIGURES.map((k) => { const was = data.before[k], is = full?.figures[k], up = was === undefined || is === undefined ? 0 : better(k, was, is); return (
+      <ul className="grid gap-3">{data.shown.map((k) => { const was = data.before[k], is = full?.figures[k], up = was === undefined || is === undefined ? 0 : better(k, was, is); return (
         <li key={k} className="panel p-4"><h2 className="font-bold">{t(`fig_${k}`)}</h2>
           <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <div><dt className="text-sm text-muted">{t("beforeStart")}</dt><dd className="text-xl font-bold tabular-nums">{figureText(k, was)}</dd></div>

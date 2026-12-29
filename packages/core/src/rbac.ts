@@ -11,7 +11,7 @@ export type Capability =
   | "staff.view" | "staff.manage"
   | "inbox.use" | "crm.use" | "orders.manage"
   | "bookings.manage" | "bills.manage" | "staffday.use" | "support.use"
-  | "campaigns.approve" | "reports.view" | "google.use" | "corporate.use" | "content.prepare"
+  | "campaigns.approve" | "reports.view" | "google.use" | "corporate.use" | "content.prepare" | "holdings.use"
   | "broadcast.send" | "analytics.view";
 
 export interface Principal {
@@ -31,7 +31,7 @@ export interface Principal {
 /** The person in the shop: today's work, and nothing about how the business is doing. */
 const SHOP: Capability[] = ["profile.view", "catalog.view", "stock.toggle", "inbox.use", "crm.use", "orders.manage", "bookings.manage", "bills.manage", "staffday.use"];
 /** A manager does all of that and also deals with Google, companies and us. */
-const MANAGER: Capability[] = [...SHOP, "google.use", "support.use", "corporate.use"];
+const MANAGER: Capability[] = [...SHOP, "google.use", "support.use", "corporate.use", "holdings.use"];
 /** Decisions for the whole business. Someone tied to one outlet does not make them. */
 const HEAD_OFFICE: Capability[] = ["campaigns.approve", "reports.view", "analytics.view", "google.use", "corporate.use", "bills.manage", "broadcast.send", "content.prepare"];
 /** Our own work, which no client sees, not even the owner. */

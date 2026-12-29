@@ -1,9 +1,10 @@
-import { addDays, addMonths, istDay, type Figures, type GrowthView, type Principal, type baselineSchema } from "@accelsmb/core";
+import { addDays, addMonths, figuresShown, istDay, type FeatureChanges, type Figures, type GrowthView, type ModuleFlags, type Principal, type Vertical, type baselineSchema } from "@accelsmb/core";
 import type { Tx } from "@accelsmb/db";
 import type { z } from "zod";
 import { as, log, staffId } from "./common";
 import { notFound } from "./errors";
 import { sourceReport } from "./sources";
+import { withSwitches } from "./switches";
 
 const IST = (c: string) => `(${c} at time zone 'Asia/Kolkata')::date`;
 /** This month first, then the ones before it. */
@@ -26,7 +27,7 @@ export async function figuresFor(tx: Tx, id: string, from: string, to: string): 
 export async function growthView(who: Principal, id: string): Promise<GrowthView> {
   const spent = await sourceReport(who, id, 30);
   return as(who, async (tx) => {
-    const [t] = await tx.query<{ started: string; figures: Figures | null; targets: Figures | null }>(`select ${IST("t.created_at")}::text as started, b.figures, b.targets from tenants t left join baselines b on b.tenant_id = t.id where t.id = $1`, [id]);
+    const [t] = await tx.query<{ vertical: Vertical; modules: Partial<ModuleFlags>; changes: FeatureChanges; started: string; figures: Figures | null; targets: Figures | null }>(`select ${IST("t.created_at")}::text as started, t.vertical, t.modules, t.features as changes, b.figures, b.targets from tenants t left join baselines b on b.tenant_id = t.id where t.id = $1`, [id]);
     if (!t) throw notFound();
     const months: GrowthView["months"] = [];
     for (const m of monthsBack(6)) if (m.to >= t.started) months.push({ month: m.month, complete: m.complete && m.from >= t.started, figures: await figuresFor(tx, id, m.from, m.to) });
@@ -39,7 +40,7 @@ export async function growthView(who: Principal, id: string): Promise<GrowthView
       const s = spent.find((x) => x.medium === medium);
       return { medium, visits: (seen.find((x) => x.medium === medium)?.n ?? 0) + (s?.visits ?? 0), enquiries: s?.leads ?? 0, customers: s?.customers ?? 0, salesPaise: s?.salesPaise ?? 0 };
     }).filter((s) => s.visits || s.enquiries || s.salesPaise).sort((a, b) => b.salesPaise - a.salesPaise || b.enquiries - a.enquiries || b.visits - a.visits);
-    return { startedOn: t.started, before: t.figures ?? {}, targets: t.targets ?? {}, months, funnel: { visits: seen.reduce((n, s) => n + s.n, 0), ...f! }, sources };
+    return { startedOn: t.started, shown: figuresShown(withSwitches(t).modules), before: t.figures ?? {}, targets: t.targets ?? {}, months, funnel: { visits: seen.reduce((n, s) => n + s.n, 0), ...f! }, sources };
   });
 }
 export const saveBaseline = (who: Principal, id: string, v: z.output<typeof baselineSchema>) => as(who, async (tx) => {

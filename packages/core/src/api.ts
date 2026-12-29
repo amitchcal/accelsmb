@@ -1,3 +1,4 @@
+import { advisorCalls } from "./advisor.ts";
 import type { Feature, LeadStage, Locale, ModuleFlags, Role, TenantStatus, Vertical } from "./domain.ts";
 import type { QuotaLevel } from "./metering.ts";
 import type { Capability, Toggles } from "./rbac.ts";
@@ -20,8 +21,8 @@ export interface CatalogItem { id: string; name: string; category: string; descr
 export interface StaffMember { id: string; name: string; phone: string; role: Role; toggles: Toggles; isActive: boolean; getsBrief: boolean; outletId: string | null }
 /** `business` is there only for people who may see how the business is doing. */
 export interface AppHome {
-  tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; bookingsToday: number; onDuty: boolean | null;
-  business: { today: BriefData; month: Required<Figures>; lastMonth: Figures; before: Figures; offersToApprove: number; followUpsDue: number; unpaidBills: number; unpaidPaise: number; atWork: number; brief: { day: string; data: BriefData } | null } | null;
+  tenantName: string; leadsToday: number; openOrders: number; outOfStock: number; itemCount: number; waiting: number; tickets: number; bookingsToday: number; openApplications: number; onDuty: boolean | null;
+  business: { today: BriefData; month: Required<Figures>; lastMonth: Figures; before: Figures; offersToApprove: number; followUpsDue: number; /** Policies, instalments and deposits due within seven days, or late. */ duesSoon: number; unpaidBills: number; unpaidPaise: number; atWork: number; brief: { day: string; data: BriefData } | null } | null;
 }
 
 export type MessageStatus = "received" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "test";
@@ -160,6 +161,7 @@ export function createApi(opts: { baseUrl: string; token?: () => Promise<string 
     riderDeliver: (input: { token: string; code?: string; photo?: string }) => call<RiderJob>("POST", "/rider/deliver", input),
     testPush: () => call<{ sent: number }>("POST", "/push/test", {}),
     ...growthCalls(call),
+    ...advisorCalls(call),
     ...reachCalls(call),
     ...contentCalls(call),
     subscribePush: (sub: unknown) => call<{ ok: true }>("POST", "/push", sub),

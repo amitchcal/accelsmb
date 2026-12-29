@@ -4,6 +4,7 @@ import type { Db, Tx } from "./client.ts";
 type Item = [name: string, category: string, paise: number, attributes?: { options?: { label: string; pricePaise: number }[]; cycleDays?: number; needsRx?: boolean }];
 type Bookable = [name: string, kind: "appointment" | "queue" | "table" | "home_visit" | "trial", minutes: number, seats: number, advancePaise: number];
 interface Extra { slug: string; name: string; vertical: Vertical; about: string; tagline: string; color: string; owner: [string, string]; items: Item[]; faqs: [string, string][] }
+const unpriced = (category: string, names: string[]) => names.map((n): Item => [n, category, 0]);
 /** One made-up client for each kind of shop that the first three do not cover. */
 const EXTRA: Extra[] = [
   { slug: "demo-restaurant", name: "Demo Courtyard Kitchen", vertical: "restaurant", about: "A made-up family restaurant for trying the system.", tagline: "Home food at a shared table", color: "#7a3b1d", owner: ["Sample Owner Four", "+916000000041"],
@@ -20,11 +21,15 @@ const EXTRA: Extra[] = [
     items: [["Class 10 Maths", "Courses", 250000], ["Class 12 Physics", "Courses", 300000]], faqs: [["Can parents see progress?", "Yes. We send results to a parent's WhatsApp if they agree."]] },
   { slug: "demo-lab", name: "Demo Care Lab", vertical: "lab", about: "A made-up test laboratory for trying the system.", tagline: "Samples collected at home", color: "#5b3a7a", owner: ["Sample Owner Ten", "+916000000101"],
     items: [["Complete Blood Count", "Blood tests", 35000], ["Lipid Profile", "Blood tests", 60000], ["Blood Sugar Fasting", "Blood tests", 12000]], faqs: [["Do you collect at home?", "Yes. Book a home visit on our website."]] },
+  { slug: "demo-finance", name: "Demo Money Desk", vertical: "financial", about: "A made-up office for trying the system. It helps families with mutual funds, deposits, insurance and loans.", tagline: "Investments, insurance and loans at one desk", color: "#1d4f5c", owner: ["Sample Owner Eleven", "+916000000111"],
+    items: [...unpriced("Investments", ["Mutual funds", "Fixed deposits", "Bonds", "National Pension System", "Demat account"]), ...unpriced("Insurance", ["Term life insurance", "Health insurance", "Motor insurance", "Home insurance", "Travel insurance"]), ...unpriced("Loans", ["Home loan", "Loan against property", "Business loan", "Car loan", "Personal loan"])],
+    faqs: [["Which documents do I need for a home loan?", "Usually identity and address proof, income papers, bank statements and the property papers. We make the list for your case."], ["Do you visit at home?", "Yes. Book a home visit on our website."]] },
 ];
 const BOOK: Record<string, Bookable[]> = {
   "demo-salon": [["Chair with Riya", "appointment", 45, 1, 0], ["Bridal trial", "appointment", 90, 1, 50000], ["Home visit", "home_visit", 60, 1, 20000]],
   "demo-biryani": [["Table for four", "table", 90, 4, 0]], "demo-restaurant": [["Window table", "table", 90, 2, 0], ["Family table", "table", 90, 6, 0]],
   "demo-clinic": [["Dr Sample Sen", "queue", 10, 1, 0], ["Physiotherapy", "appointment", 30, 1, 0]], "demo-gym": [["Trial class", "trial", 60, 1, 0]],
+  "demo-finance": [["Meeting at the office", "appointment", 45, 1, 0], ["Home visit", "home_visit", 60, 1, 0]],
   "demo-coaching": [["Demo class", "trial", 60, 1, 0]], "demo-lab": [["Home sample collection", "home_visit", 30, 1, 0]],
 };
 const GROWTH: Record<string, object> = {
@@ -102,6 +107,16 @@ async function content(tx: Tx, id: string, slug: string) {
   if (slug === "demo-biryani") for (const [i, [channel, paise]] of ([["swiggy", 64000], ["zomato", 52000], ["dine_in", 88000], ["takeaway", 31000]] as const).entries()) await tx.query("insert into pos_sales (tenant_id, node_id, provider, external_id, channel, total_paise, sold_at) values ($1,$2,'sample',$3,$4,$5, now() - interval '1 day')", [id, hq!.id, `S${i + 1}`, channel, paise]);
   if ((slug === "demo-gym" || slug === "demo-coaching") && people.length > 1) {
     for (const [lead, start, months] of [[people[0]!, addDays(addMonths(today, -1), 3), 1], [people[1]!, today, 12]] as [string, string, number][]) await tx.query("insert into memberships (tenant_id, lead_id, plan, price_paise, months, starts_on, expires_on) values ($1,$2,$3,150000,$4,$5,$6)", [id, lead, months === 1 ? "Monthly plan" : "Yearly plan", months, start, addDays(addMonths(start, months), -1)]);
+  }
+  if (slug === "demo-finance" && people.length > 2) {
+    await tx.query(`update tenants set profile = profile || '{"registrations":[{"kind":"mutual_funds","number":"ARN-000000 (sample)"},{"kind":"insurance","number":"SAMPLE-0001"}]}' where id = $1`, [id]);
+    await tx.query("update catalog_items set is_active = false where tenant_id = $1 and name in ('Bonds','Travel insurance','Personal loan')", [id]);
+    const [asha, bimal, chitra] = people as [string, string, string], H: [string, string, string, string, string, string, number, string | null, number | null, number][] = [
+      [asha, "", "insurance", "Health insurance", "Sample Health Company", "4471", 2450000, "renewal", 7, 12], [asha, "", "investments", "Mutual fund SIP", "Sample Fund House", "", 500000, "sip", 3, 1], [asha, "Rohan (son)", "investments", "Mutual fund SIP", "Sample Fund House", "", 200000, "sip", 12, 1], [asha, "Mother", "investments", "Fixed deposit", "Sample Bank", "9032", 20000000, "maturity", 30, 0],
+      [bimal, "", "loans", "Home loan", "Sample Housing Finance", "1180", 3420000, "emi", 5, 1], [bimal, "Wife", "insurance", "Term life insurance", "Sample Life Company", "7725", 1860000, "renewal", -2, 12], [chitra, "", "insurance", "Motor insurance", "Sample General Company", "3306", 940000, "renewal", 1, 12]];
+    for (const [lead, member, category, product, provider, ending, paise, kind, left, every] of H) await tx.query("insert into holdings (tenant_id, lead_id, member, category, product, provider, number_ending, amount_paise, due_kind, first_due_on, due_on, every_months) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10,$11)", [id, lead, member, category, product, provider, ending, paise, kind, left === null ? null : addDays(today, left), every]);
+    const paper = (names: string[], got: number) => JSON.stringify(names.map((name, i) => ({ name, got: i < got })));
+    for (const [lead, member, category, product, provider, stage, papers] of [[bimal, "", "loans", "Business loan", "Sample Bank", "papers", paper(["PAN card", "Address proof", "Bank statement, 12 months", "GST returns"], 2)], [chitra, "", "insurance", "Health insurance", "Sample Health Company", "review", paper(["Proposal form", "Age proof"], 2)], [asha, "Rohan (son)", "investments", "KYC for mutual funds", "", "submitted", paper(["PAN card", "Photo"], 2)], [asha, "", "loans", "Car loan", "Sample Bank", "completed", "[]"]]) await tx.query("insert into applications (tenant_id, lead_id, member, category, product, provider, stage, papers) values ($1,$2,$3,$4,$5,$6,$7,$8)", [id, lead, member, category, product, provider, stage, papers]);
   }
   if (slug === "demo-pharmacy" || slug === "demo-grocer") for (const [i, item] of (await tx.query<{ id: string }>("select id from catalog_items where tenant_id = $1 order by name", [id])).entries()) {
     await tx.query("insert into stock_batches (tenant_id, node_id, item_id, batch, expires_on, quantity) values ($1,$2,$3,$4,$5,$6)", [id, hq!.id, item.id, `B${i + 1}A`, addDays(today, i === 0 ? 20 : 200), i === 0 ? 4 : 40]);

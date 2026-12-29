@@ -17,6 +17,8 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 export const hoursSchema = z.partialRecord(z.enum(DAYS), z.object({ open: time, close: time }).nullable());
 export type Hours = z.infer<typeof hoursSchema>;
 
+export const REGISTRATION_KINDS = ["mutual_funds", "insurance", "loans", "broker", "pension", "adviser"] as const;
+export type RegistrationKind = (typeof REGISTRATION_KINDS)[number];
 export const profileSchema = z.object({
   legalName: z.string().trim().max(160).default(""),
   about: z.string().trim().max(2000).default(""),
@@ -31,6 +33,8 @@ export const profileSchema = z.object({
   hours: hoursSchema.default({}),
   mapsUrl: z.union([z.literal(""), z.url({ protocol: /^https$/ })]).default(""),
   socialLinks: z.array(z.url({ protocol: /^https$/ })).max(8).default([]),
+  /** Registrations the law asks a business to show, such as an ARN. Saved on their own address, never with the rest of the profile. */
+  registrations: z.array(z.object({ kind: z.enum(REGISTRATION_KINDS), number: z.string().trim().min(2).max(80) })).max(6).default([]),
 });
 export type BusinessProfile = z.infer<typeof profileSchema>;
 
