@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, noSidewaysScroll, signIn } from "./helpers";
 // Opens every screen of every kind of business and looks for errors, missing texts and sideways scrolling.
-const OWNERS: Record<string, string> = { biryani: "+916000000011", salon: "+916000000021", sweets: "+916000000031", restaurant: "+916000000041", grocer: "+916000000051", pharmacy: "+916000000061", clinic: "+916000000071", gym: "+916000000081", coaching: "+916000000091", lab: "+916000000101" };
+const OWNERS: Record<string, string> = { biryani: "+916000000011", salon: "+916000000021", sweets: "+916000000031", restaurant: "+916000000041", grocer: "+916000000051", pharmacy: "+916000000061", clinic: "+916000000071", gym: "+916000000081", coaching: "+916000000091", lab: "+916000000101", finance: "+916000000111" };
 const dir = process.env.SHOTS;
 test.describe.configure({ timeout: 180_000 });
 function watch(page: Page) {
@@ -30,7 +30,7 @@ for (const [kind, phone] of Object.entries(OWNERS)) test(`every owner screen ope
   expect(bad).toEqual([]);
 });
 test("every public page opens", async ({ page }) => {
-  const bad = watch(page), pages: Record<string, string[]> = { "demo-biryani": ["", "/order", "/club", "/estimate", "/areas", "/areas/sample-lake"], "demo-salon": ["", "/book", "/club", "/estimate"], "demo-sweets": ["", "/order", "/estimate"], "demo-restaurant": ["", "/book", "/order"], "demo-grocer": ["", "/send", "/order"], "demo-pharmacy": ["", "/send", "/order"], "demo-clinic": ["", "/book", "/send"], "demo-gym": ["", "/book"], "demo-coaching": ["", "/book", "/send"], "demo-lab": ["", "/book", "/estimate", "/send"] };
+  const bad = watch(page), pages: Record<string, string[]> = { "demo-biryani": ["", "/order", "/club", "/estimate", "/areas", "/areas/sample-lake"], "demo-salon": ["", "/book", "/club", "/estimate"], "demo-sweets": ["", "/order", "/estimate"], "demo-restaurant": ["", "/book", "/order"], "demo-grocer": ["", "/send", "/order"], "demo-pharmacy": ["", "/send", "/order"], "demo-clinic": ["", "/book", "/send"], "demo-gym": ["", "/book"], "demo-coaching": ["", "/book", "/send"], "demo-lab": ["", "/book", "/estimate", "/send"], "demo-finance": ["", "/book"] };
   for (const [slug, list] of Object.entries(pages)) for (const p of list) await look(page, `/${slug}${p}`, `site-${slug}${p.replace("/", "-")}`, bad);
   expect(bad).toEqual([]);
 });

@@ -7,7 +7,7 @@ One system for many small-business clients: an agency command center, an owner's
 1. `npm install` (first time only; it can take several minutes)
 2. `npm run practice`
 
-This starts the finished website and the browser copy of the phone app with ten made-up businesses. Nothing is sent to anyone and no money moves. Keep the window open: sign-in codes appear in it.
+This starts the finished website and the browser copy of the phone app with eleven made-up businesses. Nothing is sent to anyone and no money moves. Keep the window open: sign-in codes appear in it.
 
 | What | Address |
 |---|---|
@@ -30,6 +30,7 @@ Sign in with a sample number:
 | 60000 00011 | Owner, Demo Biryani House |
 | 60000 00012 | Manager, Demo Biryani House |
 | 60000 00013 | Branch staff, Salt Lake outlet only |
+| 60000 00111 | Owner, Demo Money Desk (investments, insurance and loans) |
 | 60000 00015 | Shop staff, Demo Biryani House. Every other sample has one too: the owner's number with 5 as the last digit |
 | 60000 00021 | Owner, Demo Glow Salon |
 | 60000 00031 | Owner, Demo Mishti Bhandar |
@@ -45,7 +46,7 @@ The test cases, test data and expected results are in `docs/testing`.
 
 ## Work on the program
 
-`npm run dev` starts the website for programming, with its own database in `.data`. If that database is older than the ten samples, stop `npm run dev` and run `npm run db:seed` to add the missing ones.
+`npm run dev` starts the website for programming, with its own database in `.data`. If that database is older than the eleven samples, stop `npm run dev` and run `npm run db:seed` to add the missing ones.
 
 For the phone app, keep `npm run dev` running and run `npm run mobile` in a second window. Phone and computer must share the same Wi-Fi.
 

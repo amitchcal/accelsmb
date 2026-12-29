@@ -68,7 +68,7 @@
 | FC-12 | Built, test data only | "Where is my order?" by WhatsApp and phone, only for the number that ordered | Never run with a real call |
 | OWN-01 | Built | Owner's home with sales, comparison and what waits; owners manage managers and shop staff; a business always keeps one owner | |
 | OWN-02 | Built | Shop view without sales figures, enforced in the server and the database | |
-| OWN-03 | Built | 40 switches per client with a usual set per kind of business, a history, and a request button for owners | |
+| OWN-03 | Built | 51 switches per client with a usual set per kind of business, a history, and a request button for owners | |
 | GET-01 | Built | List of what helps Google, maps and AI assistants, with who has to do it | |
 | GET-02 | Built, changed on purpose | A person notes what Google or an AI assistant showed | The program does not search by itself |
 | GET-03 | Built | Visits, enquiries, customers and sales by source, nothing about the visitor | Many apps and browsers do not say where a visitor came from |
@@ -80,7 +80,12 @@
 | COR-04 | Built, test data only | Up to three letters, 10 to 30 a day, after the client's yes | No real email has been sent. A lawyer should confirm the rules for business addresses |
 | COR-05 | Built, test data only | Stops on answer, stop link and returned letters; pauses when many come back | Reading answers from a real mailbox is untested |
 | COR-06 | Built | Estimate requests and sales counted for the organisation | |
-| Business types | Built, test data only | Sweet shop, gym, salon, restaurant, clinic, coaching, lab, grocer and chemist settings and their own tools | |
+| FIN-01 | Built | A switch for each product a business deals in; registration numbers and the mutual fund risk line at the foot of its website | The wording should be read by somebody who knows the AMFI and IRDAI rules |
+| FIN-02 | Built, test data only | Policy renewals, SIP, maturity and loan dates; one WhatsApp reminder per date, only to people who agreed | No real message has been sent. Meta has to approve the template |
+| FIN-03 | Built | What each family member holds through the business; closed to the front desk, in the database too; only the last 4 characters of a number are kept | |
+| FIN-04 | Built | Each application with its stage and missing papers | |
+| FIN-05 | Built, test data only | Questions about what to buy or what it will earn go to a person before any AI sees them, in four languages | It works from a list of words, so an unusual question can slip through to the AI, which has the same rule in its instructions |
+| Business types | Built, test data only | Financial services, sweet shop, gym, salon, restaurant, clinic, coaching, lab, grocer and chemist settings and their own tools | |
 
 All stories in the blueprint are now built, except the parts named in the last column. The OWN, GET and COR stories were asked for on 27 December 2026 and are described in `docs/stories-owners-and-reach.md`.
 

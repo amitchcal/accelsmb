@@ -12,7 +12,7 @@ import { saveSwitches, withSwitches } from "./switches";
 import { IN_STOCK } from "./usage";
 
 type In<S extends z.ZodType> = z.output<S>;
-const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use", "corporate.use", "content.prepare"];
+const CAPS: Capability[] = ["tenants.manage", "health.view", "profile.view", "profile.edit", "catalog.view", "catalog.edit", "stock.toggle", "staff.view", "staff.manage", "inbox.use", "crm.use", "orders.manage", "broadcast.send", "analytics.view", "bookings.manage", "bills.manage", "staffday.use", "support.use", "campaigns.approve", "reports.view", "google.use", "corporate.use", "content.prepare", "holdings.use"];
 /** Start of a day or month on the Indian calendar, whatever the server's own time zone. */
 const ist = (unit: "day" | "month") => `(date_trunc('${unit}', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`;
 const SUMMARY = `t.id, t.slug, t.name, t.vertical, t.status, t.custom_domain as "customDomain"`;

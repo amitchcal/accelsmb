@@ -6,7 +6,7 @@ import { Card, Empty, Form, Head, Note, Page, State, Toggle, Who, useTool, type 
 
 type T = (k: MessageKey) => string;
 const fill = (text: string, v: Record<string, string | number>) => Object.entries(v).reduce((x, [k, n]) => x.replace(`{${k}}`, String(n)), text);
-const inDays = (t: T, n: number) => (n === 0 ? t("dueToday") : fill(t(n < 0 ? "daysLate" : "daysLeftText"), { n: Math.abs(n) }));
+const inDays = (t: T, n: number) => (n === 0 ? t("dueToday") : n === 1 ? t("dueTomorrow") : n === -1 ? t("dueYesterday") : fill(t(n < 0 ? "daysLate" : "daysLeftText"), { n: Math.abs(n) }));
 const groups = (t: T) => PRODUCT_GROUPS.map((g) => ({ value: g, label: t(`pg_${g}`) }));
 
 /** The products this business deals in, one switch each, and its registrations (FIN-01). */
@@ -70,7 +70,7 @@ export function Families() {
   const families = [...Map.groupBy(data ?? [], (h) => h.leadId)].filter(([, l]) => !wanted || l.some((h) => `${h.name} ${h.phone} ${h.member} ${h.product} ${h.provider}`.toLowerCase().includes(wanted))).sort(([, a], [, b]) => a[0]!.name.localeCompare(b[0]!.name));
   return (
     <Page tool={tool}>{data && <>{adding ? <HoldingForm t={t} busy={busy} close={() => setAdding(false)} save={(v) => run(() => api.addHolding(id, v))} /> : <Button label={t("addHolding")} onPress={() => setAdding(true)} />}
-      {data.length > 0 && <Input label={t("searchCustomers")} value={q} onChangeText={setQ} />}{families.length === 0 && <Empty>{t(data.length ? "noMatch" : "noHoldings")}</Empty>}
+      {!adding && data.length > 0 && <Input label={t("searchCustomers")} value={q} onChangeText={setQ} />}{families.length === 0 && <Empty>{t(data.length ? "noMatch" : "noHoldings")}</Empty>}
       {families.map(([leadId, list]) => <View key={leadId} style={{ gap: 8, marginTop: 8 }}><Who leadId={leadId}>{list[0]!.name || list[0]!.phone || ""}</Who><Held list={list} tool={tool} /></View>)}</>}
     </Page>
   );

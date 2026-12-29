@@ -19,6 +19,7 @@ export const ADVISOR_TEXTS = {
   rk_insurance: ["Insurance agent, licence number", "बीमा एजेंट, लाइसेंस नंबर", "বিমা এজেন্ট, লাইসেন্স নম্বর", "Insurance agent, licence number"], rk_loans: ["Loan partner of", "लोन पार्टनर", "লোন পার্টনার", "Loan partner of"], rk_broker: ["Authorised person of a stock broker, number", "स्टॉक ब्रोकर के अधिकृत व्यक्ति, नंबर", "স্টক ব্রোকারের অনুমোদিত ব্যক্তি, নম্বর", "Stock broker ke authorised person, number"], rk_pension: ["Pension (NPS) registration number", "पेंशन (NPS) पंजीकरण नंबर", "পেনশন (NPS) নিবন্ধন নম্বর", "Pension (NPS) registration number"], rk_adviser: ["SEBI-registered Investment Adviser, number", "SEBI-registered Investment Adviser, number", "SEBI-registered Investment Adviser, number", "SEBI-registered Investment Adviser, number"],
 
   duesSoon: ["Dates in the next 7 days, or passed", "अगले 7 दिन की या निकल चुकी तारीख़ें", "আগামী ৭ দিনের বা পেরোনো তারিখ", "Agle 7 din ki ya nikal chuki dates"], openApplications: ["Open applications", "चालू आवेदन", "চলতি আবেদন", "Chaalu applications"],
+  companiesTitle: ["Companies and groups", "कंपनियाँ और समूह", "কোম্পানি ও প্রতিষ্ঠান", "Companies aur groups"],
   productsHelp: ["Switch on what you deal in. The rest is hidden from your website and the assistant.", "जो आप देते हैं उसे चालू करें। बाक़ी आपकी वेबसाइट और सहायक से छिपा रहेगा।", "যা দেন সেটি চালু করুন। বাকিগুলো ওয়েবসাইট ও সহায়ক থেকে লুকানো থাকবে।", "Jo aap dete hain use chaalu karein. Baaki website aur assistant se chhupa rahega."],
   productCount: ["{n} of {m} shown", "{m} में से {n} दिख रहे हैं", "{m}-এর মধ্যে {n}টি দেখানো হচ্ছে", "{m} mein se {n} dikh rahe hain"],
   addProduct: ["Add a product", "प्रोडक्ट जोड़ें", "প্রোডাক্ট যোগ করুন", "Product jodein"],
@@ -40,11 +41,11 @@ export const ADVISOR_TEXTS = {
   closeHolding: ["No longer held", "अब नहीं है", "আর নেই", "Ab nahi hai"],
   noDues: ["Nothing falls due in the next 60 days.", "अगले 60 दिनों में कुछ बाक़ी नहीं है।", "আগামী ৬০ দিনে কোনো তারিখ নেই।", "Agle 60 din mein kuch due nahi hai."],
   dueLate: ["Date passed", "तारीख़ निकल गई", "তারিখ পেরিয়েছে", "Date nikal gayi"], dueWeek: ["Next 7 days", "अगले 7 दिन", "আগামী ৭ দিন", "Agle 7 din"], dueLater: ["Later", "बाद में", "পরে", "Baad mein"],
-  daysLeftText: ["in {n} days", "{n} दिन में", "{n} দিনে", "{n} din mein"], dueToday: ["today", "आज", "আজ", "aaj"], daysLate: ["{n} days ago", "{n} दिन पहले", "{n} দিন আগে", "{n} din pehle"],
+  daysLeftText: ["in {n} days", "{n} दिन में", "{n} দিনে", "{n} din mein"], dueToday: ["today", "आज", "আজ", "aaj"], dueTomorrow: ["tomorrow", "आने वाला कल", "আগামীকাল", "aane wala kal"], dueYesterday: ["yesterday", "बीता कल", "গতকাল", "beeta kal"], daysLate: ["{n} days ago", "{n} दिन पहले", "{n} দিন আগে", "{n} din pehle"],
   dueDone: ["Done", "हो गया", "হয়ে গেছে", "Ho gaya"],
   reminderSent: ["Reminder sent", "याद दिलाया गया", "মনে করানো হয়েছে", "Reminder bheja gaya"], willRemind: ["A reminder is planned", "याद दिलाया जाएगा", "মনে করানো হবে", "Reminder jaayega"], pleaseCall: ["Has not agreed to messages. Please call.", "संदेश की सहमति नहीं है। कृपया कॉल करें।", "বার্তার অনুমতি নেই। ফোন করুন।", "Message ki sehmati nahi hai. Please call karein."],
   addApplication: ["New application", "नया आवेदन", "নতুন আবেদন", "Naya application"], noApplications: ["No applications yet.", "अभी कोई आवेदन नहीं है।", "এখনও কোনো আবেদন নেই।", "Abhi koi application nahi hai."],
   papersNeeded: ["Papers needed, one on each line", "ज़रूरी काग़ज़, हर लाइन में एक", "দরকারি কাগজ, প্রতি লাইনে একটি", "Zaroori kaagaz, har line mein ek"],
-  papersMissing: ["{n} papers still missing", "{n} काग़ज़ बाक़ी हैं", "{n}টি কাগজ বাকি", "{n} kaagaz baaki hain"], papersComplete: ["All papers are here", "सारे काग़ज़ आ गए", "সব কাগজ এসে গেছে", "Saare kaagaz aa gaye"],
+  papersMissing: ["Papers still missing: {n}", "बाक़ी काग़ज़: {n}", "বাকি কাগজ: {n}", "Baaki kaagaz: {n}"], papersComplete: ["All papers are here", "सारे काग़ज़ आ गए", "সব কাগজ এসে গেছে", "Saare kaagaz aa gaye"],
   finishedCases: ["Finished", "पूरे हुए", "শেষ হয়েছে", "Poore hue"], openCases: ["Open", "चालू", "চলছে", "Chaalu"],
 } satisfies Record<string, [string, string, string, string]>;

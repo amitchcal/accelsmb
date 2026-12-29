@@ -30,4 +30,6 @@ export const TOOLS = [
 ] as const satisfies readonly Tool[];
 export type ToolId = (typeof TOOLS)[number]["id"];
 export const toolsFor = (who: { capabilities: Capability[]; features: Feature[]; modules: ModuleFlags | null }) =>
-  (TOOLS as readonly Tool[]).filter((t) => who.capabilities.includes(t.cap) && (!t.features || t.features.some((f) => who.features.includes(f))) && (!t.module || !!who.modules?.[t.module])) as { id: ToolId; label: MessageKey }[];
+  (TOOLS as readonly Tool[])
+  // Nobody orders food for a party from a business that only deals in products of others.
+  .map((t) => (t.id === "corporate" && who.features.includes("products") ? { ...t, label: "companiesTitle" as MessageKey } : t)).filter((t) => who.capabilities.includes(t.cap) && (!t.features || t.features.some((f) => who.features.includes(f))) && (!t.module || !!who.modules?.[t.module])) as { id: ToolId; label: MessageKey }[];

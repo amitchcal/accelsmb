@@ -7,7 +7,7 @@ import { Area, Choice, Empty, FormBox, Page, Person, Tag, Text, Who, num, orNull
 type T = (k: MessageKey) => string;
 const REPEATS = ["0", "1", "3", "6", "12"] as const;
 const fill = (text: string, v: Record<string, string | number>) => Object.entries(v).reduce((s, [k, x]) => s.replace(`{${k}}`, String(x)), text);
-const inDays = (t: T, n: number) => (n === 0 ? t("dueToday") : fill(t(n < 0 ? "daysLate" : "daysLeftText"), { n: Math.abs(n) }));
+const inDays = (t: T, n: number) => (n === 0 ? t("dueToday") : n === 1 ? t("dueTomorrow") : n === -1 ? t("dueYesterday") : fill(t(n < 0 ? "daysLate" : "daysLeftText"), { n: Math.abs(n) }));
 const about = (t: T, h: Pick<Holding, "provider" | "ending">) => [h.provider, h.ending && `${t("ending")} ${h.ending}`].filter(Boolean).join(", ");
 const Group = ({ t, value }: { t: T; value?: ProductGroup }) => <Choice label={t("productGroup")} name="category" value={value} options={PRODUCT_GROUPS.map((g) => [g, t(`pg_${g}`)])} />;
 
@@ -78,7 +78,7 @@ export function Families({ ctx }: { ctx: Ctx }) {
   return (
     <Page t={t} title={t("sw_holdings")} note={note} loading={!data} action={<button type="button" className="btn-main" onClick={() => setAdding(true)}>{t("addHolding")}</button>}>
       {adding && <HoldingForm ctx={ctx} t={t} busy={busy} close={() => setAdding(false)} save={(v) => run(() => api.addHolding(ctx.tenantId, v))} />}
-      {!!data?.length && <input type="search" className="field" aria-label={t("searchCustomers")} placeholder={t("searchCustomers")} value={q} onChange={(e) => setQ(e.target.value)} />}
+      {!adding && !!data?.length && <input type="search" className="field" aria-label={t("searchCustomers")} placeholder={t("searchCustomers")} value={q} onChange={(e) => setQ(e.target.value)} />}
       {families.length === 0 && <Empty>{t(data?.length ? "noMatch" : "noHoldings")}</Empty>}
       {families.map(([leadId, list]) => <section key={leadId} className="grid gap-3"><h2 className="text-xl"><Who ctx={ctx} leadId={leadId}>{list[0]!.name || list[0]!.phone}</Who></h2><Held ctx={ctx} t={t} list={list} busy={busy} run={run} /></section>)}
     </Page>

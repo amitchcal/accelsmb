@@ -10,6 +10,8 @@
 
 **Features per client.** Every feature has its own switch on the client's page. What is off disappears from the client's screens, app and website, and the server refuses it. Nothing saved is deleted, so switching it on again brings everything back. An owner sees what else exists and can ask for it with one button.
 
+**Investments, insurance and loans.** A business of this kind switches on the products it is registered for and enters its registration numbers, which appear at the foot of its website. It notes what each customer and family member holds, with the dates that matter. Customers who agreed get a WhatsApp reminder: 30, 7 and 1 days before a renewal, 30 and 7 days before a maturity, 3 days before an SIP or EMI. SIP and EMI dates move on by themselves; a renewal stays on the list until somebody presses Done. The system shows no fund values and no returns, compares no products and sells nothing online. A question such as "which fund should I buy?" goes to a person.
+
 **Usage budget.** Each client has a monthly budget. The dashboard warns at 80% and turns red at 100%.
 
 **Website and app.** Both talk to the same server, so a stock change in one appears in the other the next time that screen loads.

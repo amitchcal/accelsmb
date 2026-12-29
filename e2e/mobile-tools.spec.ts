@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TOOLS } from "../packages/core/src/tools";
-// Every tool in the phone app, for all ten sample businesses, and whole jobs done in it. Drawn by a browser, not a real handset.
+// Every tool in the phone app, for all the sample businesses, and whole jobs done in it. Drawn by a browser, not a real handset.
 const slot = Number(process.env.E2E_SLOT || 0);
 test.use({ baseURL: `http://localhost:${3200 + slot}` });
 test.describe.configure({ timeout: 120_000 });
-const OWNERS = { biryani: "011", salon: "021", sweets: "031", restaurant: "041", grocer: "051", pharmacy: "061", clinic: "071", gym: "081", coaching: "091", lab: "101" };
+const OWNERS = { biryani: "011", salon: "021", sweets: "031", restaurant: "041", grocer: "051", pharmacy: "061", clinic: "071", gym: "081", coaching: "091", lab: "101", finance: "111" };
 async function signIn(page: Page, end: string) {
   const phone = `+916000000${end}`;
   await page.goto("/"); await page.getByLabel("Mobile number").fill(phone.slice(3)); await page.getByRole("button", { name: "Send code" }).click(); await page.getByLabel("6-digit code").waitFor();
