@@ -1,0 +1,37 @@
+import {open,show,beat,finish,click,type,point,look,scroll,sleep,est,SITE,FAST} from "./rec.mjs"; import * as C from "./cards.mjs"; import {readFileSync} from "node:fs";
+const day=(d)=>new Date(Date.now()+5.5*3.6e6+d*8.64e7).toISOString().slice(0,10), T=readFileSync("tenant.txt","utf8").trim(), W=SITE+"/sample-money-desk";
+const R=(p,role,name,o={})=>p.getByRole(role,{name,...o}), L=(p,x,o={})=>p.getByLabel(x,o);
+const menu=async(p,name)=>{await click(p,R(p,"navigation","Main").getByRole("link",{name,exact:true}));await R(p,"heading",name).first().waitFor({timeout:4000}).catch(()=>{});await p.waitForTimeout(400);await p.evaluate(()=>scrollTo(0,0));};
+const card=await open("card"), points=async(html,secs)=>{await card.setContent(html);const n=await card.locator("li").count();for(let i=0;i<n;i++){await sleep(secs/(n+.6)*1000);await card.locator("li").nth(i).evaluate(e=>e.classList.add("on"));}};
+const slide=(id,mod,html,text)=>beat(id,mod,card,text,()=>points(html,est(text)-1));
+const v=await open("pub"), o=await open("own",{who:"money"}); let M="";
+const top=async(p,h)=>{await h.first().evaluate(e=>scrollTo({top:e.getBoundingClientRect().top+scrollY-80,behavior:"smooth"}));await p.waitForTimeout(FAST?500:900);};
+await v.goto(W); await o.goto(SITE+"/app/products"); await R(o,"switch","Car loan").waitFor();
+
+await slide("01","Welcome",C.title,"Hello. This short video is for you, if you help people with investments, insurance or loans. See what you may be losing today, and how AccelSMB, from Vividha Enterprise, can help.");
+await slide("02","Today",C.today,"Renewal dates stay in a diary, and some are missed. A loan waits, because one paper is missing. Enquiries come during a meeting, and get no reply. And one family's policies, funds and loans are in many places.");
+await slide("03","What you gain",C.gets,"Now think of it like this. Every date is on one list, and customers are reminded. Every application shows what is missing. Every family is on one page. And every enquiry gets a first answer, even at night.");
+M="Your products";
+await beat("200",M,o,"This is our example, a made-up business called Sample Money Desk. Each product has its own switch. Insurance, for life, health, motor, travel and shops. Investments, like mutual funds, deposits, bonds, pension and shares. And loans, for a home, a business or a car. You do not arrange car loans? Switch it off.",async()=>{await sleep(5200);await point(o,o.getByText("Life insurance",{exact:true}));await sleep(3600);await top(o,R(o,"heading",/^Investments/));await point(o,o.getByText("Mutual funds and SIP",{exact:true}));await sleep(3600);await top(o,R(o,"heading",/^Loans/));await sleep(3200);await click(o,R(o,"switch","Car loan"));});
+await v.goto(W); await v.evaluate(()=>[...document.querySelectorAll("h3")].find(x=>x.textContent==="Loans").scrollIntoView());
+await beat("201",M,v,"On your website, car loan is gone. And your registration numbers stand at the bottom of every page.",async()=>{await sleep(300);await point(v,v.getByText("Business loan",{exact:true}));await sleep(1500);await look(v,v.locator("footer").getByText(/ARN-000000/));await point(v,v.locator("footer").getByText(/ARN-000000/));});
+M="Due dates"; await menu(o,"Renewals and due dates");
+await beat("210",M,o,"Here are all your dates. Policy renewals, SIP instalments, deposits that mature, and loan EMIs. What is late comes first. This customer has not agreed to messages, so you are asked to call.",async()=>{await sleep(4200);await scroll(o,900,3200);await sleep(400);await scroll(o,-900,900);await point(o,o.getByText("Has not agreed to messages. Please call.").first());});
+await o.goto(SITE+"/app/inbox"); await o.getByText("Sample Customer Rina").first().waitFor();
+await beat("211",M,o,"Rina has agreed. So she gets a reminder on WhatsApp, a month, a week and a day before her policy ends.",async()=>{await click(o,o.getByText("Sample Customer Rina").first());await o.waitForURL(/inbox\/[\w-]{30,}/);await point(o,o.getByText(/Health insurance \(ending 4471\)/).last());});
+M="The family"; await o.goto(SITE+"/app/families"); await L(o,"Search name or number").fill("Rina"); await o.waitForTimeout(300);
+await beat("220",M,o,"This is Rina's family, on one page. Her own policy, SIP and home loan. Her husband's life insurance. Her mother's deposit, and her daughter's SIP. Only the last four digits of a number are kept.",async()=>{await sleep(900);await point(o,o.getByText("Health insurance",{exact:true}).first());await sleep(2600);await point(o,o.getByText("Sourav (husband)"),"center");await sleep(1700);await point(o,o.getByText("Mother",{exact:true}),"center");await sleep(1200);await point(o,o.getByText("Tuli (daughter)"),"center");await sleep(1500);await point(o,o.getByText(/ending 5561/));});
+M="Applications"; await menu(o,"Application tracker");
+await beat("230",M,o,"Every loan, policy or KYC case has its stage, and its papers. Kabir is moving a home loan, and two papers are missing. One arrives, you tick it, and your team sees what is left.",async()=>{await sleep(3600);await point(o,o.getByText("Papers still missing: 2"));await sleep(1900);await click(o,L(o,"Bank statement, 12 months"));});
+M="Safe answers"; await v.goto(W);
+const ask=async(q)=>{const b=v.getByPlaceholder("Type your message").or(L(v,"Type your message")).first();await type(v,b,q);await b.press("Enter");await v.waitForTimeout(FAST?1800:2200);};
+await beat("240",M,v,"A customer asks at night, which documents do I need for a home loan? The assistant answers at once, from your own saved answers.",async()=>{await click(v,R(v,"button",/Chat with us/));await sleep(700);await ask("Which documents do I need for a home loan?");});
+await beat("241",M,v,"But when somebody asks, which fund should I buy, it gives no opinion. It passes the question to you.",async()=>{await sleep(600);await ask("Which fund should I buy?");});
+M="Is it working?"; await menu(o,"Before and now");
+await beat("260",M,o,"And you compare your enquiries with the time before you started. A target is what we work towards. It is not a guarantee.",async()=>{await sleep(600);await point(o,o.getByText("Enquiries in a month").first());});
+await slide("04","Where it works",C.phones,"All this works on any phone or computer, and in a phone app. Your website, meeting bookings, WhatsApp and telephone calls are part of it too.");
+await slide("05","How we start",C.start,"How do we start? We look at where you stand today, and switch on only what you need. We connect your own WhatsApp, telephone and Google accounts, and those parts work only after that. What you saw today runs on made-up data. Advice, and the rules of SEBI, AMFI, IRDAI and the lenders, stay with you.");
+await slide("06","Your turn",C.end,"Now tell us. What would you change, and what would you add? Thank you for watching.");
+// Put the example back as it was.
+await o.goto(SITE+"/app/products"); if(await R(o,"switch","Car loan").getAttribute("aria-checked")==="false")await R(o,"switch","Car loan").click(); await o.getByText("Saved").waitFor(); await o.goto(SITE+"/app/applications"); await L(o,"Bank statement, 12 months").uncheck({force:true}).catch(()=>{}); await o.waitForTimeout(800);
+await finish();
