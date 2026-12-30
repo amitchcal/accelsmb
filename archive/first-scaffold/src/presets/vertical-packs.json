@@ -1,0 +1,58 @@
+{
+  "sweet_shop": {
+    "storyId": "V-SW",
+    "displayName": "Sweet Shop & Festive Gifting",
+    "inventoryMode": "counted",
+    "features": ["weight_tiers", "festive_preorders", "corporate_gifting_outreach"],
+    "enabledWorkflows": ["WF-03", "WF-05", "WF-08", "WF-10", "WF-11"]
+  },
+  "gym": {
+    "storyId": "V-GYM",
+    "displayName": "Gym & Fitness Studio",
+    "inventoryMode": "toggle",
+    "features": ["membership_expiry_drip", "upi_autorenew", "trial_pass_booking", "absentee_nudge"],
+    "enabledWorkflows": ["WF-03", "WF-04", "WF-10", "WF-18"]
+  },
+  "salon": {
+    "storyId": "V-SAL",
+    "displayName": "Salon & Beauty Parlor",
+    "inventoryMode": "toggle",
+    "features": ["stylist_slot_booking", "token_advance", "cycle_reminders", "bridal_quote_pdf"],
+    "enabledWorkflows": ["WF-03", "WF-05", "WF-07", "WF-10", "WF-11"]
+  },
+  "restaurant": {
+    "storyId": "V-RES",
+    "displayName": "Restaurant & Dine-In",
+    "inventoryMode": "toggle",
+    "features": ["table_reservation", "waitlist_bot", "weekend_specials_broadcast"],
+    "enabledWorkflows": ["WF-03", "WF-05", "WF-08", "WF-10", "WF-17"]
+  },
+  "clinic": {
+    "storyId": "V-CLI",
+    "displayName": "Doctor Clinic",
+    "inventoryMode": "toggle",
+    "features": ["token_queue", "followup_reminders", "consent_rx_upload"],
+    "enabledWorkflows": ["WF-03", "WF-04", "WF-10", "WF-15"]
+  },
+  "edutech": {
+    "storyId": "V-EDU",
+    "displayName": "Edutech & Coaching Institute",
+    "inventoryMode": "toggle",
+    "features": ["admission_counselor", "photo_doubt_solver_rag", "parent_progress_alerts"],
+    "enabledWorkflows": ["WF-03", "WF-10", "WF-14", "WF-15", "WF-16"]
+  },
+  "lab": {
+    "storyId": "V-LAB",
+    "displayName": "Clinical Diagnostic Lab",
+    "inventoryMode": "toggle",
+    "features": ["home_sample_slot", "phlebotomist_dispatch", "rx_ocr_quote", "wa_pdf_report"],
+    "enabledWorkflows": ["WF-03", "WF-10", "WF-11", "WF-15"]
+  },
+  "grocery_pharmacy": {
+    "storyId": "V-GRC",
+    "displayName": "Grocery / Pharmacy",
+    "inventoryMode": "counted",
+    "features": ["batch_expiry_meta", "handwritten_list_ocr", "refill_nudge_30d", "rx_gate"],
+    "enabledWorkflows": ["WF-03", "WF-07", "WF-10", "WF-15"]
+  }
+}

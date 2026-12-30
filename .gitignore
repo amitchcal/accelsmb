@@ -1,0 +1,26 @@
+node_modules/
+.next/
+.expo/
+dist/
+dist-web/
+.data/
+.data-*/
+.env
+.env.local
+.env.*.local
+*.log
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+expo-env.d.ts
+credentials.json
+*.p8
+*.jks
+e2e-server-*.log
+e2e-shots/
+
+# Written by the Next.js command line, not by us
+apps/web/AGENTS.md
+e2e-sessions-*.json

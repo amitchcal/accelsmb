@@ -1,0 +1,40 @@
+{
+  "vertical": "food_chain",
+  "displayName": "Multi-Outlet Food Chain (Q-Commerce)",
+  "inventoryMode": "toggle",
+  "supportsVegFilter": true,
+  "supportsModifiers": true,
+  "supportsGeofencing": true,
+  "supportsCodWaConfirm": true,
+  "supportsBoxQrLoyalty": true,
+  "defaultOrderStatuses": [
+    "PLACED",
+    "ACKNOWLEDGED",
+    "ACCEPTED",
+    "PACKING",
+    "READY",
+    "OUT",
+    "DELIVERED"
+  ],
+  "defaultDispatchFallback": [
+    "inhouse",
+    "porter",
+    "borzo",
+    "shiprocket_quick",
+    "shadowfax"
+  ],
+  "enabledWorkflows": [
+    "WF-01",
+    "WF-03",
+    "WF-04",
+    "WF-05",
+    "WF-06",
+    "WF-07",
+    "WF-08",
+    "WF-09",
+    "WF-10",
+    "WF-11",
+    "WF-17"
+  ],
+  "defaultLocales": ["en", "hi", "bn", "hinglish"]
+}

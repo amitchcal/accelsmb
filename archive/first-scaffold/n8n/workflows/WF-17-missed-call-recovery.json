@@ -1,0 +1,38 @@
+{
+  "name": "WF-17 Missed-Call-to-WhatsApp Recovery (Multi-Tenant Master)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Missed Call Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": { "httpMethod": "POST", "path": "accelsmb/wf17-missed-call" }
+    },
+    {
+      "id": "2",
+      "name": "Forward to AccelSMB Bolna Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [520, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ACCELSMB_APP_URL}}/api/webhooks/voice/bolna",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-bolna-secret", "value": "={{$env.BOLNA_WEBHOOK_SECRET}}" }
+          ]
+        },
+        "sendBody": true,
+        "jsonBody": "={{$json.body}}"
+      }
+    }
+  ],
+  "connections": {
+    "Missed Call Webhook": {
+      "main": [[{ "node": "Forward to AccelSMB Bolna Webhook", "type": "main", "index": 0 }]]
+    }
+  }
+}

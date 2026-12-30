@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "AccelSMB",
+    "slug": "accelsmb",
+    "scheme": "accelsmb",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.accelsmb.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "in.accelsmb.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0a5c50"
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Lets you record your voice when you ask our team for a change.",
+          "recordAudioAndroid": true,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Lets you choose photos of your work to share for your website and posts.",
+          "cameraPermission": "Lets you take photos of your work to share for your website and posts.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

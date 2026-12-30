@@ -1,0 +1,29 @@
+{
+  "name": "accelsmb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w @accelsmb/web",
+    "build": "npm run build -w @accelsmb/web",
+    "start": "npm run start -w @accelsmb/web",
+    "practice": "node scripts/practice.mjs",
+    "event": "node scripts/event.mjs",
+    "mobile": "npm run start -w @accelsmb/mobile",
+    "db:migrate": "node packages/db/src/cli.ts migrate",
+    "db:seed": "node packages/db/src/cli.ts seed",
+    "db:admin": "node packages/db/src/cli.ts admin",
+    "db:verify": "node packages/db/src/cli.ts verify",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "npm run build && npm run preview:build -w @accelsmb/mobile && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.0.0",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

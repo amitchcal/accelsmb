@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@theme {
+  --color-bg: #f1f5f3; --color-panel: #ffffff; --color-ink: #10231f; --color-muted: #52655f; --color-line: #d5dfdb;
+  --color-brand: #0a5c50; --color-brand-dark: #07463d; --color-tint: #e0efeb;
+  --color-gold: #f2a516; --color-gold-tint: #fdf0d3; --color-gold-ink: #7a4d00;
+  --color-bad: #b3261e; --color-bad-tint: #fbe5e3;
+  --font-sans: var(--font-hind), var(--font-hind-bn), system-ui, sans-serif;
+}
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); line-height: 1.5; }
+  /* One long word or link must never make a page wider than the phone */
+  .grid > *, .flex > * { min-width: 0; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+  /* 16px stops iPhones zooming the page when a field is tapped */
+  input, select, textarea { font-size: 16px; }
+}
+@layer components {
+  .field { @apply block w-full min-h-11 rounded-lg border border-[#8fa19b] bg-panel px-3 py-2; }
+  .btn, .btn-main, .btn-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold disabled:opacity-60; }
+  .btn-main { @apply bg-brand text-white hover:bg-brand-dark; }
+  .btn-quiet { @apply border border-line bg-panel text-ink hover:bg-tint; }
+  .panel { @apply rounded-xl border border-line bg-panel; }
+}
+/* Client websites. --shop is the client's colour and --on-shop the readable text colour on it. */
+@layer components {
+  .sign-type { font-family: var(--font-sign), var(--font-sign-bn), var(--font-sans); font-weight: 700; line-height: 1.02; text-wrap: balance; }
+  .on-shop { background: var(--shop); color: var(--on-shop); }
+  .shop-btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-lg font-semibold; }
+  /* the painted line just inside the edge of a shop's signboard */
+  .sign-frame { border: 2px solid color-mix(in srgb, var(--on-shop) 45%, transparent); border-radius: 1.25rem; }
+  .leader { flex: 1; min-width: 1.5rem; margin-bottom: .3em; border-bottom: 2px dotted #8fa19b; }
+}
+/* Maps */
+.map { position: relative; z-index: 0; overflow: hidden; border-radius: .75rem; background: #e3e8e6; }
+.map .leaflet-container { font: inherit; height: 100%; }
+.map-dot { display: grid; place-items: center; border: 3px solid #fff; border-radius: 50%; background: var(--color-ink); box-shadow: 0 1px 5px rgb(16 35 31 / .5); }
+.map-dot.rider { background: var(--shop, var(--color-brand)); }
+/* A receipt prints on its own, without buttons or the map */
+@media print { .no-print { display: none !important; } body { background: #fff; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

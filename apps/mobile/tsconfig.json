@@ -1,0 +1,3 @@
+{ "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "types": ["node"], "paths": { "@/*": ["./src/*"] } },
+  "include": ["app", "src", "expo-env.d.ts", ".expo/types/**/*.ts"] }
